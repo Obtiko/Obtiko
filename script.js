@@ -2536,7 +2536,7 @@ window.addEventListener('bac-reader-change', function () {
     a.className = 'bac-brand';
     a.href = bacNavPathPrefix() + 'index.html';
     a.setAttribute('aria-label', 'Obtiko');
-    a.innerHTML = '<img class="bac-brand-logo" src="' + bacNavPathPrefix() + 'assets/logo.png" alt="" decoding="async"><span>bt<b>iko</b></span>';
+    a.innerHTML = '<img class="bac-brand-logo" style="height:1.15em;width:auto;max-width:none" src="' + bacNavPathPrefix() + 'assets/logo.png" alt="" decoding="async"><span>bt<b>iko</b></span>';
     topBar.insertBefore(a, topBar.firstChild);
   }
 
