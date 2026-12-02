@@ -322,7 +322,7 @@ function open(o) {
 
   prevOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
-  root.classList.add('open');
+  root.classList.add('open');window.dispatchEvent(new Event('bac-reader-change'));
   root.classList.remove('focus');
   root.setAttribute('aria-hidden', 'false');
   /* o.history === false: فتح تلقائي عند دخول الصفحة (لا نضيف سجلًا، فيعود زر الرجوع مباشرة للصفحة السابقة) */
@@ -351,7 +351,7 @@ function close(fromPop) {
   var sc = S ? S.scroll : null;
   if (fsElement()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
   cleanup();
-  root.classList.remove('open');
+  root.classList.remove('open'); window.dispatchEvent(new Event('bac-reader-change'));
   root.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = prevOverflow;
   hideMsg();

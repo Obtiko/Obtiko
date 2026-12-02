@@ -87,6 +87,7 @@ Object.assign(ICONS, {
   lungs: '<path d="M12 4v8M12 12c-2 0-3.5 1-4.5 3-1 2-1.5 4-3 4.5C3 20 3 12 6 9c1.5-1.5 4-1 6-1M12 12c2 0 3.5 1 4.5 3 1 2 1.5 4 3 4.5C21 20 21 12 18 9c-1.5-1.5-4-1-6-1"/>',
   plates: '<path d="M3 13h8l2-2h8M3 17h6l2 2h10"/><path d="M12 3v6M9.5 6.5 12 9l2.5-2.5"/>',
   family: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M12 7v4M6 17v-3h12v3"/>',
+  calc: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="3.5" rx=".8"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" stroke-width="2.6"/>',
   coin: '<circle cx="12" cy="12" r="9"/><path d="M9 15l6-6"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="14.5" r="1"/>',
   exchange: '<path d="M3 8h14l-3-3M21 16H7l3 3"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
@@ -102,7 +103,7 @@ var UNIT_MAP = {
   meerath: ['family', 'c-green'], riba: ['coin', 'c-orange'], muamalat: ['exchange', 'c-teal'],
   safety: ['hardhat', 'c-orange'], ethics: ['briefcase', 'c-blue'], astronomy: ['planet', 'c-purple']
 };
-var MINI_MAP = [['📝', 'note', 'c-green'], ['✏', 'pencil', 'c-blue'], ['🗂', 'folder', 'c-orange'], ['📄', 'filecheck', 'c-purple'], ['✍', 'penline', 'c-teal']];
+var MINI_MAP = [['📝', 'note', 'c-green'], ['✏', 'pencil', 'c-blue'], ['🗂', 'folder', 'c-orange'], ['📄', 'filecheck', 'c-purple'], ['✍', 'penline', 'c-teal'], ['🧮', 'calc', 'c-blue']];
 var LEAD = /^[^\u0600-\u06FFA-Za-z0-9]+/;
 function mk(k, c, extra) { return '<span class="bac-ico ' + c + (extra ? ' ' + extra : '') + '">' + svg(k) + '</span>'; }
 function setIconLabel(el, html, text) {

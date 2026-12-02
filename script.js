@@ -183,7 +183,7 @@
      0د. تحميل طبقتي التصميم مبكرًا (لتفادي وميض الشريط العلوي) + التقاط حدث التثبيت
      --------------------------------------------------------- */
   function injectDesignCss() {
-    ['design-v2.css', 'design-v3.css', 'design-v5.css', 'design-v6.css'].forEach(function (n) {
+    ['Background.css'].forEach(function (n) {
       if (document.querySelector('link[data-bac-css="' + n + '"]')) return;
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = siblingUrl(n); l.setAttribute('data-bac-css', n);
@@ -214,6 +214,7 @@
   safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
   safeRun(injectDesignCss, 'طبقات التصميم');
   safeRun(function () { loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {}); }, 'أيقونات بدل الإيموجي');
+  safeRun(function () { loadScriptTag(siblingUrl('Background.js')).catch(function () {}); }, 'الخلفية');
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
      حتى لا تظهر لحظة قبل القارئ. تُزال الفئة تلقائيًا إن تعذّر فتح القارئ. */
@@ -524,6 +525,13 @@
   function stripLead(t) { return String(t || '').replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim(); }
 
   window.bacOpenReader = function (opts) {
+    /* تسجيل النشاط الفعلي (وحدة/موضوع/درس) في «آخر النشاطات» */
+    safeRun(function () {
+      var p = location.pathname;
+      if (opts && opts.title && /\/(L_|I_|P_|S_|T_)[^\/]*\.html$/.test(p)) {
+        bacRecordRecent(p + (/\/T_[^\/]*\.html$/.test(p) ? location.search : ''), opts.title);
+      }
+    }, 'تسجيل آخر النشاطات');
     return loadScriptTag(siblingUrl('reader.js')).then(function () {
       return window.BacReader.open(opts);
     }).catch(function (err) {
@@ -2237,6 +2245,73 @@
      لافتات أسئلة الفيزياء التفاعلية: تُحمَّل فقط في صفحات محددة
      (دروس الفيزياء، سلاسل تمارين الفيزياء، المواضيع المتنوعة للفيزياء — الفصل الأول)
      --------------------------------------------------------- */
+  /* ---------------------------------------------------------
+     مترجم اللغات المستقل (translate.js): زر عائم + نافذة مترجم في صفحات
+     مادة الفرنسية والإنجليزية فقط (L_ / P_ / S_ × french / English)،
+     مستقل تمامًا عن الدروس والمواضيع والقارئ. */
+  function initLangTranslator() {
+    var seg = '';
+    try { seg = decodeURIComponent(location.pathname.split('/').pop() || ''); } catch (e) {}
+    var lang = /french|fran[cç]ais/i.test(seg) ? 'fr' : (/english|anglais/i.test(seg) ? 'en' : null);
+    if (!lang) return;
+    window.BAC_TRANSLATOR_LANG = lang;
+    loadScriptTag(siblingUrl('translate.js')).catch(function (e) {
+      console.warn('[Obtiko] تعذّر تحميل translate.js', e);
+    });
+  }
+
+
+  /* ---------------------------------------------------------
+     الآلة الحاسبة العلمية في كل صفحات الفيزياء (نفس حاسبة الرياضيات
+     مع مفتاحي ×10³ و ×10⁻³): زر عائم يفتح/يغلق اللوحة فوق كل شيء، حتى فوق القارئ.
+     --------------------------------------------------------- */
+  function initPhysicsCalc() {
+   var isPhys = /\/(L_physic|I_physic|S_physic2?|T_physic)\.html$/.test(location.pathname);
+   var isMath = /\/(L_math|I_math|S_math_(E|m|T|Sc)|T_math)\.html$/.test(location.pathname);
+   if (!isPhys && !isMath) return;
+    if (document.getElementById('bacPcFab')) return;
+
+    var st = document.createElement('style');
+    st.textContent =
+      '.bac-pc-fab{position:fixed;left:16px;bottom:78px;z-index:10580;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border:0;border-radius:999px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:800;color:#000;background:var(--accent);box-shadow:0 8px 24px var(--accent-glow),0 4px 14px rgba(0,0,0,.35);transition:transform .25s ease}' +
+      '.bac-pc-fab:hover{transform:translateY(-3px) scale(1.04)}.bac-pc-fab:active{transform:scale(.94)}' +
+      '.bac-pc-fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '#bacPcRoot{position:fixed;inset:0;z-index:10590;pointer-events:none}' +
+      '#bacPcRoot #bscPanelX,#bacPcRoot #bscPanel{pointer-events:auto}' +
+      '#bscPanelX .k-sh2{background:linear-gradient(#ffd24d,#d9a91c);color:#2b2000}' +
+      '@media(max-width:480px){.bac-pc-fab{width:48px;padding:0;justify-content:center;left:12px;bottom:72px}.bac-pc-fab span{display:none}}';
+    document.head.appendChild(st);
+
+    var root = document.createElement('div');
+    root.id = 'bacPcRoot';
+    document.body.appendChild(root);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'bacPcFab';
+    btn.className = 'bac-pc-fab';
+    btn.setAttribute('aria-label', 'الآلة الحاسبة العلمية');
+    btn.title = 'الآلة الحاسبة العلمية';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="3.5" rx=".8"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg><span>حاسبة</span>';
+    document.body.appendChild(btn); btn.style.display = 'none';
+window.addEventListener('bac-reader-change', function () {
+  var on = !!document.querySelector('.bac-rd.open');
+  btn.style.display = on ? '' : 'none';
+  if (!on) {
+    try { if (window.BacSciCalc) window.BacSciCalc.close(); } catch (e) {}
+    try { if (window.BacSciCalcX) window.BacSciCalcX.close(); } catch (e) {}
+  }
+ });
+
+    on(btn, 'click', function () {
+  var file = isMath ? 'sci-calc.js' : 'sci-calc-x.js';
+  var api = isMath ? 'BacSciCalc' : 'BacSciCalcX';
+  loadScriptTag(siblingUrl(file)).then(function () {
+    window[api].toggle(root);
+  }).catch(function (e) { console.warn('[Obtiko] تعذّر تحميل ' + file, e); });
+  });
+  }
+
   function initPhysicsBanners() {
     var p = location.pathname;
     /* الفيزياء والعلوم الطبيعية: الدروس (L_) وسلاسل التمارين (I_) وفقط الفصل الأول من المواضيع المتنوعة (T_) */
@@ -2466,6 +2541,13 @@
   }
 
   var BAC_RECENT_KEY = 'obtiko_recent_lessons_v1';
+  var BAC_RECENT_MAX = 4;
+  function bacRecordRecent(url, title) {
+    if (!url || !title) return;
+    var list = bacLoadRecent().filter(function (x) { return x && !(x.url === url && x.title === title); });
+    list.unshift({ url: url, title: title });
+    try { localStorage.setItem(BAC_RECENT_KEY, JSON.stringify(list.slice(0, BAC_RECENT_MAX))); } catch (e) {}
+  }
   var BAC_ICONS = {
     sigma: 'M18 7V4H6l6 8-6 8h12v-3',
     flask: 'M9 3h6M10 3v6l-5.2 9.3A1.6 1.6 0 0 0 6.2 21h11.6a1.6 1.6 0 0 0 1.4-2.7L14 9V3M7.5 15h9',
@@ -2488,14 +2570,10 @@
 
   function initRecentLessons() {
     var path = location.pathname;
-    if (/\/(L_|I_|P_)[^\/]*\.html$/.test(path)) {
+    if (/\/L_[^\/]*\.html$/.test(path)) {
       var h = qs('.hero h1');
       var title = stripLead(h ? h.textContent : document.title);
-      if (title) {
-        var list = bacLoadRecent().filter(function (x) { return x && x.url !== path; });
-        list.unshift({ url: path, title: title });
-        try { localStorage.setItem(BAC_RECENT_KEY, JSON.stringify(list.slice(0, 3))); } catch (e) {}
-      }
+      if (title) bacRecordRecent(path, title);
     }
 
     var bar = document.getElementById('bacUserbar');
@@ -2515,6 +2593,7 @@
       var a = document.createElement('a');
       a.className = 'bac-chip';
       a.href = it.url;
+      a.title = it.title;
       a.innerHTML = (I ? I.badge(key) : '') + '<span class="bac-chip-txt"><small></small><b></b></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 6 9 12 15 18"/></svg>';
       a.querySelector('small').textContent = I ? I.label(key) : '';
       a.querySelector('b').textContent = it.title;
@@ -2545,7 +2624,7 @@
   var BAC_SVG = {
     bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 21a2 2 0 0 0 3.4 0"/></svg>',
     save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
-    nature: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 14H7a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18 7.5a3.3 3.3 0 0 1-.5 6.5z"/><path d="M8 17.5l-1 2.5M12 17.5l-1 2.5M16 17.5l-1 2.5"/></svg>',
+    nature: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1v-7h3zM3 19a2 2 0 0 0 2 2h1v-7H3z"/></svg>',
     install: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>'
   };
 
@@ -2570,9 +2649,9 @@
     if (!document.getElementById('bacNatureBtn')) {
       var nb = document.createElement('button');
       nb.type = 'button'; nb.id = 'bacNatureBtn'; nb.className = 'bac-nature-btn';
-      nb.setAttribute('aria-label', 'أصوات الطبيعة'); nb.title = 'أصوات الطبيعة';
-      nb.innerHTML = BAC_SVG.nature + '<span class="bac-btn-label">أصوات الطبيعة</span>';
-      nb.addEventListener('click', function () { showToast('قسم «أصوات الطبيعة» قادم قريبًا 🌧️'); });
+      nb.setAttribute('aria-label', 'أصوات طبيعية'); nb.title = 'أصوات طبيعية';
+      nb.innerHTML = BAC_SVG.nature + '<span class="bac-btn-label">أصوات طبيعية</span>';
+      nb.addEventListener('click', function () { showToast('قسم «أصوات طبيعية» قادم قريبًا 🌧️'); });
       var bellEl = document.getElementById('bacNotifBtn');
       if (bellEl && bellEl.parentNode === topBar) bellEl.insertAdjacentElement('afterend', nb);
       else topBar.appendChild(nb);
@@ -2659,8 +2738,10 @@
     safeRun(initDesignV2, 'التصميم الجديد والأيقونات');
     safeRun(initBacCloudFeatures, 'الإشعارات والدراسة لاحقًا');
     safeRun(initPhysicsBanners, 'لافتات أسئلة الفيزياء');
+    safeRun(initPhysicsCalc, 'الآلة الحاسبة في صفحات الفيزياء');
+    safeRun(initLangTranslator, 'مترجم اللغات (الفرنسية/الإنجليزية)');
     safeRun(initStudyTimer, 'مؤقت الدراسة');
-    safeRun(initInteractiveBackground, 'الخلفية التفاعلية');
+    //safeRun(initInteractiveBackground, 'الخلفية التفاعلية');
     safeRun(initBacCountdown, 'العدّاد التنازلي لبكالوريا 2027');
     safeRun(initBranchSelectionCards, 'حفظ اختيار الشعبة');
     safeRun(initCountdownBranchAction, 'رابط تغيير الشعبة أسفل العدّاد');
