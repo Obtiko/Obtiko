@@ -183,7 +183,7 @@
      0د. تحميل طبقتي التصميم مبكرًا (لتفادي وميض الشريط العلوي) + التقاط حدث التثبيت
      --------------------------------------------------------- */
   function injectDesignCss() {
-    ['Background.css'].forEach(function (n) {
+    ['background.css'].forEach(function (n) {
       if (document.querySelector('link[data-bac-css="' + n + '"]')) return;
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = siblingUrl(n); l.setAttribute('data-bac-css', n);
@@ -214,7 +214,7 @@
   safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
   safeRun(injectDesignCss, 'طبقات التصميم');
   safeRun(function () { loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {}); }, 'أيقونات بدل الإيموجي');
-  safeRun(function () { loadScriptTag(siblingUrl('Background.js')).catch(function () {}); }, 'الخلفية');
+  safeRun(function () { loadScriptTag(siblingUrl('background.js')).catch(function () {}); }, 'الخلفية');
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
      حتى لا تظهر لحظة قبل القارئ. تُزال الفئة تلقائيًا إن تعذّر فتح القارئ. */
