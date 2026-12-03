@@ -2821,8 +2821,8 @@ html[data-theme="light"]::before { background-image: radial-gradient(rgba(255,13
     border: 1px solid var(--border);
     border-radius: 24px;
     background: var(--header-bg);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     box-shadow: 0 10px 40px rgba(0,0,0,.45), 0 0 22px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.05);
     padding: 10px 22px;
     justify-content: flex-start;
@@ -2855,8 +2855,8 @@ header.site-header .logo { display: none; }
 
 .nav-menu-panel {
     background: rgba(7, 15, 11, .96);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     border-radius: 18px;
 }
 html[data-theme="light"] .nav-menu-panel { background: rgba(255, 250, 243, .97); }
