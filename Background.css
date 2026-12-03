@@ -86,7 +86,11 @@ html .top-bar .bac-sl-btn{order:8}
 html .top-bar .bac-nature-btn{order:6}
 html .top-bar .theme-switch,
 html .top-bar > .top-bar-right-group{order:9;margin-inline-start:auto}
-
+html .top-bar > .theme-switch,
+html .top-bar > .top-bar-right-group{
+  order:20;
+  margin-inline-start:auto;
+}
 /* ---------- 2) الشعار + القائمة المنسدلة ☰ ---------- */
 /* الشعار الصورة يحلّ محل حرف O: يجب أن يلتصق بـ «btiko» (gap:0 مهم) */
 html .top-bar .bac-brand{gap:0}
