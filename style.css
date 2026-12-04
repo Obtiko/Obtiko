@@ -2788,14 +2788,12 @@ html[data-theme="light"] {
 }
 html[data-theme="light"] .top-bar { box-shadow: 0 10px 30px rgba(120,70,10,.14), 0 0 18px var(--accent-glow); }
 .top-bar.hide { transform: translateY(-150%); }
-.top-bar > .nav-menu-wrap:not(.stage-skip-wrap) { margin-inline-start: auto; }
 
 header.site-header { margin-top: 84px; padding: 0; border: 0; }
 header.site-header .logo { display: none; }
 .seo-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .bac-brand {
-    order: -1;
     display: inline-flex;
     align-items: center;
     gap: 9px;
@@ -2855,8 +2853,6 @@ html[data-theme="light"] .nav-menu-item.active { background: rgba(255,138,31,.12
         background: var(--accent);
         box-shadow: 0 0 10px var(--accent), 0 0 18px var(--accent-glow);
     }
-    .bac-nav-actions, .top-bar .bac-timer-btn { order: 2; }
-    .top-bar > .theme-switch, .top-bar > .top-bar-right-group, .top-bar > .bac-sl-group { order: 3; }
 }
 
 /* ---- العناوين: خطوط خضراء مضيئة على الجانبين ---- */

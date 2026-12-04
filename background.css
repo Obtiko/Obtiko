@@ -74,7 +74,7 @@ html .hero h1::after{background:linear-gradient(90deg,transparent,var(--blue))}
 html .top-bar{gap:10px}
 html .top-bar > .nav-menu-wrap:not(.stage-skip-wrap),
 html .top-bar .bac-nav-actions,
-html .top-bar .bac-sl-group{display:contents}
+html .top-bar .top-bar-right-group{display:contents}
 
 /* المعرّف #navMenuBtn ضروري: style.css يخفيه بـ #navMenuBtn{display:none} على ≥1300px */
 html .top-bar #navMenuBtn{order:0;display:inline-flex}
@@ -84,13 +84,10 @@ html .top-bar .bac-notif-btn{order:4}
 html .top-bar .bac-install-btn,
 html .top-bar .bac-sl-btn{order:8}
 html .top-bar .bac-nature-btn{order:6}
-html .top-bar .theme-switch,
-html .top-bar > .top-bar-right-group{order:9;margin-inline-start:auto}
-html .top-bar > .theme-switch,
-html .top-bar > .top-bar-right-group{
-  order:20;
-  margin-inline-start:auto;
-}
+/* زر الثيم: مثبّت بالموضع المطلق في أقصى يسار الشريط في كل الصفحات،
+   مستقل تمامًا عن ترتيب بقية الأزرار أو عددها أو الحاوية التي يوجد بها. */
+html .top-bar{padding-left:96px}
+html .top-bar .theme-switch{position:absolute;left:22px;top:0;bottom:0;margin:auto 0;order:0}
 /* ---------- 2) الشعار + القائمة المنسدلة ☰ ---------- */
 /* الشعار الصورة يحلّ محل حرف O: يجب أن يلتصق بـ «btiko» (gap:0 مهم) */
 html .top-bar .bac-brand{gap:0}
@@ -218,7 +215,8 @@ html .top-bar .bac-install-btn.bac-intro svg{animation:bacInstArrow .9s ease-in-
   html .top-bar .bac-brand{font-size:20px}
   html .top-bar .nav-menu-panel{right:8px;min-width:220px}
 }
-@media (max-width:420px){html .top-bar .theme-switch{zoom:.82}}
+@media (max-width:480px){html .top-bar{padding-left:80px}html .top-bar .theme-switch{left:12px}}
+@media (max-width:420px){html .top-bar .theme-switch{zoom:.82}html .top-bar{padding-left:70px}}
 @media (max-width:400px){html .top-bar .bac-brand span{display:none}}
 
 /* ---------- 4) اللوحة الذكية: البسملة + آخر النشاطات ----------
