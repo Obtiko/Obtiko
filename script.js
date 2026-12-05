@@ -228,7 +228,7 @@
       window.requestAnimationFrame(function () { window.requestAnimationFrame(bacReveal); });
     }
     Promise.all(bacPending).then(go, go);
-    setTimeout(go, 1800);
+    setTimeout(go, 3500);
   }
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
@@ -2566,18 +2566,40 @@ window.addEventListener('bac-reader-change', function () {
   /* ---------------------------------------------------------
      8ح. هوية التصميم الجديدة: شعار الشريط العلوي + آخر الدروس المزارة
      --------------------------------------------------------- */
+  function bacImgReady(img) {
+    return new Promise(function (resolve) {
+      if (img.complete) { resolve(); return; }
+      img.addEventListener('load', resolve);
+      img.addEventListener('error', resolve);
+    });
+  }
+
   function ensureBrand() {
     var topBar = document.getElementById('topBar');
     if (!topBar || topBar.querySelector('.bac-brand')) return;
+    var prefix = bacNavPathPrefix();
     var a = document.createElement('a');
     a.className = 'bac-brand';
-    a.href = bacNavPathPrefix() + 'index.html';
+    a.href = prefix + 'index.html';
     a.setAttribute('aria-label', 'Obtiko');
     a.innerHTML =
-     '<img class="bac-brand-logo bac-logo-dark" src="' + bacNavPathPrefix() + 'assets/logo.png" alt="" decoding="async">' +
-     '<img class="bac-brand-logo bac-logo-light" src="' + bacNavPathPrefix() + 'assets/logo2.png" alt="" decoding="async">' +
-     '<span>bt<b>iko</b></span>';
+      '<img class="bac-brand-logo bac-logo-dark" src="' + prefix + 'assets/logo.png?v=3" alt="" decoding="async">' +
+      '<img class="bac-brand-logo bac-logo-light" src="' + prefix + 'assets/logo2.png?v=3" alt="" decoding="async">' +
+      '<span>bt<b>iko</b></span>';
     topBar.insertBefore(a, topBar.firstChild);
+
+    var dark = a.querySelector('.bac-logo-dark');
+    var light = a.querySelector('.bac-logo-light');
+
+    /* إن تعذّر تحميل logo2.png نعرض الشعار الداكن بدل الفراغ، ونطبع السبب في الـ Console */
+    light.addEventListener('error', function () {
+      console.error('[Obtiko] تعذّر تحميل ' + light.src + ' — تأكد أن الملف assets/logo2.png موجود بنفس الاسم تمامًا (الحروف الصغيرة) ومرفوع إلى GitHub');
+      light.src = dark.getAttribute('src');
+    }, { once: true });
+
+    /* لا تُكشف الصفحة قبل تحميل الشعار الظاهر، حتى لا يقفز الشريط العلوي */
+    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    bacPending.push(bacImgReady(isLight ? light : dark));
   }
 
   var BAC_RECENT_KEY = 'obtiko_recent_lessons_v1';

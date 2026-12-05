@@ -4,11 +4,14 @@
 <head>
 <meta charset="UTF-8">
 <style id="bacPreStyle">html.bac-pre body{opacity:0}</style>
-<script>document.documentElement.classList.add("bac-pre");setTimeout(function(){document.documentElement.classList.remove("bac-pre")},3000);</script>
+<script>document.documentElement.classList.add("bac-pre");setTimeout(function(){document.documentElement.classList.remove("bac-pre")},4500);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>شعبة الرياضيات | Obtiko</title>
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="../background.css">
+<link rel="preload" as="script" href="../emoji-icons.js">
+<link rel="preload" as="script" href="../background.js">
+<link rel="preload" as="script" href="../icons.js">
 <script src="../script.js"></script>
 <meta name="description" content="كل ما تحتاجه لمراجعة البكالوريا في شعبة الرياضيات: دروس وملخصات، مواضيع بكالوريا لسنوات سابقة، وتمارين لجميع المواد. راجع الآن مجاناً مع Obtiko.">
 <meta name="keywords" content="شعبة الرياضيات, بكالوريا رياضيات, دروس رياضيات, مواضيع بكالوريا رياضيات, Obtiko">
@@ -89,6 +92,17 @@
 <header class="site-header">
     <div class="logo">Obtiko</div>
 </header>
+
+<section class="bac-userbar bac-smart" id="bacUserbar" hidden>
+    <div class="bac-smart-half bac-smart-basmala">
+        <img class="bac-basmala-img" src="../assets/bismillah.png" alt="بسم الله الرحمن الرحيم" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <span class="bac-basmala-fallback">بسم الله الرحمن الرحيم</span>
+    </div>
+    <div class="bac-smart-half bac-smart-recent">
+        <div class="bac-recent-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>آخر النشاطات</div>
+        <div class="bac-recent-list" id="bacRecentList"></div>
+    </div>
+</section>
 
 <section class="hero">
 <h1>شعبة الرياضيات</h1>
