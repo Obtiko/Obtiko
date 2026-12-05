@@ -2566,14 +2566,6 @@ window.addEventListener('bac-reader-change', function () {
   /* ---------------------------------------------------------
      8ح. هوية التصميم الجديدة: شعار الشريط العلوي + آخر الدروس المزارة
      --------------------------------------------------------- */
-  function bacImgReady(img) {
-    return new Promise(function (resolve) {
-      if (img.complete) { resolve(); return; }
-      img.addEventListener('load', resolve);
-      img.addEventListener('error', resolve);
-    });
-  }
-
   function ensureBrand() {
     var topBar = document.getElementById('topBar');
     if (!topBar || topBar.querySelector('.bac-brand')) return;
@@ -2582,24 +2574,47 @@ window.addEventListener('bac-reader-change', function () {
     a.className = 'bac-brand';
     a.href = prefix + 'index.html';
     a.setAttribute('aria-label', 'Obtiko');
-    a.innerHTML =
-      '<img class="bac-brand-logo bac-logo-dark" src="' + prefix + 'assets/logo.png?v=3" alt="" decoding="async">' +
-      '<img class="bac-brand-logo bac-logo-light" src="' + prefix + 'assets/logo2.png?v=3" alt="" decoding="async">' +
-      '<span>bt<b>iko</b></span>';
+    a.innerHTML = '<img class="bac-brand-logo" alt="" decoding="async"><span>bt<b>iko</b></span>';
     topBar.insertBefore(a, topBar.firstChild);
 
-    var dark = a.querySelector('.bac-logo-dark');
-    var light = a.querySelector('.bac-logo-light');
+    var img = a.querySelector('img');
+    /* الاختيار يتم هنا بالجافاسكربت (وليس بقواعد CSS متعارضة): داكن = logo.png، فاتح = logo2.png.
+       إن لم يوجد logo2.png بهذا الاسم تُجرَّب صيغ قريبة، وإن فشلت كلها يُعرض الشعار الداكن. */
+    var DARK = ['logo.png'];
+    var LIGHT = ['logo2.png', 'logo2.PNG', 'logo2.webp', 'logo2.jpg', 'logo2.jpeg', 'logo2.svg', 'logo-2.png', 'logo_light.png'];
+    var list = DARK, idx = 0, readyResolve;
 
-    /* إن تعذّر تحميل logo2.png نعرض الشعار الداكن بدل الفراغ، ونطبع السبب في الـ Console */
-    light.addEventListener('error', function () {
-      console.error('[Obtiko] تعذّر تحميل ' + light.src + ' — تأكد أن الملف assets/logo2.png موجود بنفس الاسم تمامًا (الحروف الصغيرة) ومرفوع إلى GitHub');
-      light.src = dark.getAttribute('src');
-    }, { once: true });
+    bacPending.push(new Promise(function (r) { readyResolve = r; }));
 
-    /* لا تُكشف الصفحة قبل تحميل الشعار الظاهر، حتى لا يقفز الشريط العلوي */
-    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    bacPending.push(bacImgReady(isLight ? light : dark));
+    function load() {
+      img.style.setProperty('display', 'block', 'important');
+      img.src = prefix + 'assets/' + list[idx] + '?v=4';
+    }
+    function apply() {
+      list = document.documentElement.getAttribute('data-theme') === 'light' ? LIGHT : DARK;
+      idx = 0;
+      load();
+    }
+    img.addEventListener('load', function () {
+      console.info('[Obtiko] الشعار المعروض:', img.src);
+      readyResolve();
+    });
+    img.addEventListener('error', function () {
+      console.warn('[Obtiko] تعذّر تحميل الشعار:', img.src);
+      idx++;
+      if (idx < list.length) { load(); return; }
+      if (list !== DARK) {
+        console.error('[Obtiko] لم يُعثر على أي نسخة من logo2.png داخل assets/ — سيُعرض الشعار الداكن بدلًا منه');
+        list = DARK; idx = 0; load();
+        return;
+      }
+      readyResolve();
+    });
+
+    apply();
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
   }
 
   var BAC_RECENT_KEY = 'obtiko_recent_lessons_v1';
