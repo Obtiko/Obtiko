@@ -603,9 +603,31 @@
     var root = document.documentElement;
     if (!root.classList.contains('bac-auto-reader')) return;
     function reveal() { root.classList.remove('bac-auto-reader'); }
-    var p = openLessonReader(0, true);
-    if (!p) { reveal(); return; }
-    p.then(function (ok) { if (ok === false) reveal(); }, reveal);
+
+    var tries = 0;
+    (function attempt() {
+      /* 1) صفحات الصور (الحالة المعتادة) */
+      var p = openLessonReader(0, true);
+
+      /* 2) صفحات تعتمد ملف PDF بدل الصور */
+      if (!p) {
+        var pdfEl = qs('.lessons iframe[src$=".pdf"], .lessons a[href$=".pdf"]');
+        var src = pdfEl && (pdfEl.getAttribute('src') || pdfEl.getAttribute('href'));
+        if (src) {
+          var title = lessonReaderTitle();
+          p = window.bacOpenReader({
+            type: 'pdf', src: src, title: title, fileName: title + '.pdf',
+            history: false, onClose: window.bacReturnToSource
+          });
+        }
+      }
+
+      if (p) { p.then(function (ok) { if (ok === false) reveal(); }, reveal); return; }
+
+      /* 3) المحتوى لم يظهر بعد: أعد المحاولة حتى 3 ثوانٍ ثم اكشف الصفحة */
+      if (++tries < 20) { setTimeout(attempt, 150); return; }
+      reveal();
+    })();
   }
 
   /* صفحات الشعب (بطاقات المواد): عند الرجوع إليها من محتوى فُتح منها نعيد البطاقة
@@ -2586,7 +2608,32 @@ window.addEventListener('bac-reader-change', function () {
     catch (e) { return []; }
   }
 
+  /* البسملة + آخر النشاطات في صفحات الشعب الأربع (كانت في الرئيسية فقط) */
+  function ensureBranchUserbar() {
+    if (document.getElementById('bacUserbar')) return;
+    if (!BRANCH_TOP_PAGE_RE.test(location.pathname)) return;
+    var hero = qs('.hero');
+    if (!hero) return;
+    var prefix = bacNavPathPrefix();
+    var sec = document.createElement('section');
+    sec.className = 'bac-userbar bac-smart';
+    sec.id = 'bacUserbar';
+    sec.hidden = true;
+    sec.innerHTML =
+      '<div class="bac-smart-half bac-smart-basmala">' +
+        '<img class="bac-basmala-img" src="' + prefix + 'assets/bismillah.png" alt="بسم الله الرحمن الرحيم" ' +
+        'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">' +
+        '<span class="bac-basmala-fallback">بسم الله الرحمن الرحيم</span>' +
+      '</div>' +
+      '<div class="bac-smart-half bac-smart-recent">' +
+        '<div class="bac-recent-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>آخر النشاطات</div>' +
+        '<div class="bac-recent-list" id="bacRecentList"></div>' +
+      '</div>';
+    hero.parentNode.insertBefore(sec, hero);
+  }
+
   function initRecentLessons() {
+    ensureBranchUserbar();
     var path = location.pathname;
     if (/\/L_[^\/]*\.html$/.test(path)) {
       var h = qs('.hero h1');
