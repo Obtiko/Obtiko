@@ -77,6 +77,10 @@ function heroTitle() {
   var h = document.querySelector('.hero h1');
   return cleanTitle(h ? h.textContent : document.title);
 }
+function findThemeToggle() {
+  return document.getElementById('themeToggle') || document.getElementById('themeSwitch');
+}
+
 /* سياق الصفحة: دروس/تمارين (lesson) أو مواضيع بكالوريا (topic) أو لا شيء */
 function getPageContext() {
   if (document.querySelector('.lessons')) return 'lesson';
@@ -101,6 +105,7 @@ function ensureStyles() {
   var style = document.createElement('style');
   style.id = 'bacStudyLaterStyles';
   style.textContent =
+    '.bac-sl-group{display:flex;align-items:center;gap:8px;flex-shrink:0}' +
     '.bac-sl-btn{position:relative;width:44px;height:44px;display:inline-flex;align-items:center;' +
     'justify-content:center;background:var(--track-bg,#0a0a0a);border:1px solid var(--border,#1aff66);' +
     'border-radius:12px;cursor:pointer;padding:0;flex-shrink:0;font-size:19px;' +

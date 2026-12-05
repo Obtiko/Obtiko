@@ -1702,6 +1702,39 @@ button.bac-side-download,
 }
 
 
+/* ---------- 15. الخلفية التفاعلية وتأثيرات النقر (Interactive Background & Click FX) ----------
+   طبقتان Canvas فقط، بدون أي تأثير على تخطيط الصفحة أو قابلية النقر/التحديد:
+   - bacBgCanvas: خلف كل المحتوى (z-index: -1)، شبكة جسيمات هادئة تتفاعل بنعومة مع الماوس.
+   - bacClickFxCanvas: فوق كل شيء لكنها غير قابلة للنقر (pointer-events: none)، تعرض تأثير نقر بسيط.
+   الألوان تُقرأ من متغيرات التصميم (--accent / --accent-soft) فتتكيف تلقائيًا مع الوضعين. */
+
+#bacBgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+    display: block;
+}
+
+#bacClickFxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+    pointer-events: none;
+    display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bacBgCanvas,
+    #bacClickFxCanvas {
+        display: none !important;
+    }
+}
+
 /* ---------- 16. قائمة التنقل المنسدلة (Hamburger Nav Menu) ----------
    زر ☰ واحد يستبدل رابطي «المنتدى» و«الدعم» المنفصلين سابقًا في الشريط
    العلوي. يعتمد بالكامل على متغيرات التصميم الحالية (--accent, --card-bg,
@@ -1712,6 +1745,18 @@ button.bac-side-download,
     position: relative;
     display: inline-flex;
     align-items: center;
+}
+
+.bac-nav-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.bac-nav-actions .bac-notif-btn,
+.bac-nav-actions .bac-timer-btn {
+    margin: 0;
 }
 
 .nav-menu-btn {
@@ -2779,6 +2824,41 @@ html[data-theme="light"] .nav-menu-panel { background: rgba(255, 250, 243, .97);
 .nav-menu-item.active { color: var(--accent); background: var(--accent-glow); background: rgba(26,255,102,.09); }
 html[data-theme="light"] .nav-menu-item.active { background: rgba(255,138,31,.12); }
 
+/* تنقل أفقي كامل على الشاشات العريضة */
+@media (min-width: 1300px) {
+    .top-bar .nav-menu-wrap:not(.stage-skip-wrap) { display: contents; }
+    #navMenuBtn { display: none; }
+    .nav-menu-panel {
+        position: static;
+        order: 1;
+        margin-inline: auto;
+        min-width: 0;
+        flex-direction: row;
+        gap: 2px;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+    .nav-menu-item { position: relative; padding: 10px 9px; gap: 7px; font-size: 12.5px; white-space: nowrap; }
+    .nav-menu-item.active::after {
+        content: "";
+        position: absolute;
+        left: 14%;
+        right: 14%;
+        bottom: -10px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--accent);
+        box-shadow: 0 0 10px var(--accent), 0 0 18px var(--accent-glow);
+    }
+}
+
 /* ---- العناوين: خطوط خضراء مضيئة على الجانبين ---- */
 .hero { padding: 36px 20px 28px; }
 .hero h1 {
@@ -2882,7 +2962,22 @@ html[data-theme="light"] .bac-card-arrow { background: rgba(0,0,0,.05); border-c
     backdrop-filter: blur(12px);
 }
 .bac-userbar[hidden] { display: none; }
-.bac-recent-title svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.bac-continue {
+    display: inline-flex; align-items: center; gap: 10px;
+    flex-shrink: 0;
+    padding: 12px 22px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-weight: bold; font-size: 14px;
+    text-decoration: none;
+    background: rgba(26,255,102,.06);
+    box-shadow: 0 0 18px var(--accent-glow);
+    transition: background-color .25s ease, color .25s ease;
+}
+.bac-continue:hover { background: var(--accent); color: #000; }
+.bac-continue svg, .bac-recent-title svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.bac-recent { flex: 1; min-width: 0; padding-inline: 22px; border-inline: 1px solid var(--empty-border); }
 .bac-recent-title { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 15px; font-weight: bold; margin-bottom: 10px; }
 .bac-recent-title svg { color: var(--accent); }
 .bac-recent-list { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -2898,6 +2993,16 @@ html[data-theme="light"] .bac-card-arrow { background: rgba(0,0,0,.05); border-c
 .bac-chip:hover { border-color: var(--accent); transform: translateY(-2px); }
 .bac-chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px currentColor); }
 .bac-chip svg.chev { stroke: var(--text-secondary); width: 14px; filter: none; }
+.bac-user { display: flex; align-items: center; gap: 12px; flex-shrink: 0; color: var(--text); font-size: 14px; font-weight: bold; }
+.bac-avatar {
+    position: relative; width: 52px; height: 52px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--accent); box-shadow: 0 0 16px var(--accent-glow);
+    background: #000;
+}
+html[data-theme="light"] .bac-avatar { background: #fff; }
+.bac-avatar svg { width: 28px; height: 28px; fill: var(--text); }
+.bac-avatar i { position: absolute; bottom: 1px; left: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card-bg); }
 
 /* ---- تذييل: خطوط مضيئة + قبعة التخرج ---- */
 footer { position: relative; padding: 62px 25px 28px; margin-top: 16px; }
@@ -2923,6 +3028,8 @@ html .bac-sl-banner { top: 92px; }
 /* ---- الهاتف واللوحي ---- */
 @media (max-width: 900px) {
     .bac-userbar { flex-wrap: wrap; gap: 16px; }
+    .bac-recent { order: 3; flex-basis: 100%; padding-inline: 0; border-inline: 0; border-top: 1px solid var(--empty-border); padding-top: 14px; }
+    .bac-user { margin-inline-start: auto; }
 }
 @media (max-width: 480px) {
     .top-bar { top: 8px; left: 8px; right: 8px; padding: 8px 12px; border-radius: 18px; gap: 8px; }
@@ -2933,4 +3040,70 @@ html .bac-sl-banner { top: 92px; }
     .branches .card { min-height: 150px; padding: 20px; row-gap: 20px; }
     .branches .card h2 { font-size: 22px; }
     .bac-userbar { width: calc(100% - 20px); padding: 14px; }
+}
+
+
+/* ==========================================================
+   27. تحسين الموجات الجانبية + سلاسة أنيميشن الإشعارات والمؤقت
+   (طبقة تحسين فقط: نفس أشكال الموجات ومواضعها وأبعادها، وبدون
+   أي تغيير في المنطق. selectors أعلى وزنًا لتعمل حتى لو حُمِّل design-v4.css)
+   ========================================================== */
+
+/* ---- لوحة الإشعارات: ظهور واختفاء ناعمان (كانت display:none فلا تتحرك) ---- */
+@keyframes bacNotifItemIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes bacNotifBadgePop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes bacNotifBell { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(8deg); } 96% { transform: rotate(-6deg); } }
+@keyframes bacTimerRing { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+
+html .bac-notif-panel {
+    display: block; visibility: hidden; opacity: 0; pointer-events: none;
+    transform: translateY(-10px) scale(.97); transform-origin: top center;
+    transition: opacity .25s var(--bac-ease), transform .35s var(--bac-ease), visibility 0s linear .35s;
+}
+html .bac-notif-panel.open {
+    visibility: visible; opacity: 1; pointer-events: auto; transform: none;
+    transition: opacity .25s var(--bac-ease), transform .35s var(--bac-ease), visibility 0s;
+}
+html .bac-notif-panel.open .bac-notif-item { animation: bacNotifItemIn .32s var(--bac-ease) backwards; }
+html .bac-notif-panel.open .bac-notif-item:nth-child(3) { animation-delay: .04s; }
+html .bac-notif-panel.open .bac-notif-item:nth-child(4) { animation-delay: .08s; }
+html .bac-notif-panel.open .bac-notif-item:nth-child(n+5) { animation-delay: .12s; }
+.bac-notif-badge.show { animation: bacNotifBadgePop .4s var(--bac-ease); }
+.bac-notif-btn:has(.bac-notif-badge.show) svg { transform-origin: 50% 10%; animation: bacNotifBell 6s ease-in-out 1.5s infinite; }
+
+/* لافتة التذكير (دراسة لاحقًا): دخول وخروج أنعم */
+html .bac-study-banner { transform: translateY(-12px) scale(.97); transition: opacity .35s var(--bac-ease), transform .45s var(--bac-ease); }
+html .bac-study-banner.show { transform: none; }
+html .bac-sl-banner { transition: opacity .35s var(--bac-ease), transform .45s var(--bac-ease), visibility .35s; }
+
+/* ---- المؤقت: فتح وإغلاق ناعمان + ضغط أزرار طبيعي ---- */
+html .bac-timer-widget {
+    display: flex; visibility: hidden; opacity: 0; pointer-events: none;
+    transform: translateY(14px) scale(.96); transform-origin: bottom left;
+    transition: opacity .3s var(--bac-ease), transform .4s var(--bac-ease), visibility 0s linear .4s, left 0s, top 0s;
+}
+html .bac-timer-widget.open {
+    visibility: visible; opacity: 1; pointer-events: auto; transform: none;
+    transition: opacity .3s var(--bac-ease), transform .4s var(--bac-ease), visibility 0s, left 0s, top 0s;
+}
+html .bac-timer-widget.dragging { transition: none; }
+html :is(.bac-timer-primary-btn, .bac-timer-secondary-btn, .bac-timer-adjust-btn) {
+    transition: transform .25s var(--bac-ease), box-shadow .25s ease, background-color .25s ease, border-color .25s ease, color .25s ease;
+}
+html :is(.bac-timer-primary-btn, .bac-timer-secondary-btn, .bac-timer-adjust-btn):active { transform: scale(.95); transition-duration: .1s; }
+.bac-timer-display { font-variant-numeric: tabular-nums; }
+.bac-timer-btn.active .bac-timer-badge { animation: bacNotifBadgePop .4s var(--bac-ease); }
+
+/* نافذة انتهاء الوقت: ظهور تدريجي بدل القفز */
+html .bac-timer-finish-overlay { display: flex; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; }
+html .bac-timer-finish-overlay.show { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+html .bac-timer-finish-card { animation: none; transform: scale(.94) translateY(10px); transition: transform .45s var(--bac-ease); }
+html .bac-timer-finish-overlay.show .bac-timer-finish-card { transform: none; }
+html .bac-timer-finish-overlay.show .bac-timer-finish-icon { animation: bacTimerRing 1s ease .3s 2; }
+
+@media (prefers-reduced-motion: reduce) {
+    html .bac-notif-panel, html .bac-timer-widget, html .bac-timer-finish-card,
+    html .bac-timer-finish-overlay, html .bac-study-banner, html .bac-sl-banner { transition-duration: .01s; }
+    html .bac-notif-panel.open .bac-notif-item, .bac-notif-badge.show, .bac-timer-btn.active .bac-timer-badge,
+    .bac-notif-btn:has(.bac-notif-badge.show) svg, html .bac-timer-finish-overlay.show .bac-timer-finish-icon { animation: none; }
 }
