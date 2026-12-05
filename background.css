@@ -73,7 +73,6 @@ html .hero h1::after{background:linear-gradient(90deg,transparent,var(--blue))}
 
 html .top-bar{gap:10px}
 html .top-bar > .nav-menu-wrap:not(.stage-skip-wrap),
-html .top-bar .bac-nav-actions,
 html .top-bar .top-bar-right-group{display:contents}
 
 /* المعرّف #navMenuBtn ضروري: style.css يخفيه بـ #navMenuBtn{display:none} على ≥1300px */
@@ -91,12 +90,7 @@ html .top-bar .theme-switch{position:absolute;left:22px;top:0;bottom:0;margin:au
 /* ---------- 2) الشعار + القائمة المنسدلة ☰ ---------- */
 /* الشعار الصورة يحلّ محل حرف O: يجب أن يلتصق بـ «btiko» (gap:0 مهم) */
 html .top-bar .bac-brand{gap:0}
-html .bac-brand .bac-brand-logo{margin-right:-0.14em;width:auto;height:1.15em;max-width:none;flex-shrink:0;object-fit:contain;
-   /* الداكن: logo.png — الفاتح: logo2.png (نفس الأبعاد) */
-  html .bac-brand .bac-logo-light{display:none}
-  html[data-theme="light"] .bac-brand .bac-logo-light{display:inline-block}
-  html[data-theme="light"] .bac-brand .bac-logo-dark{display:none}
-  border-radius:0;box-shadow:none;image-rendering:-webkit-optimizeContrast}
+html .bac-brand .bac-brand-logo{margin-right:-0.14em;width:auto;height:1.15em;max-width:none;flex-shrink:0;object-fit:contain;border-radius:0;box-shadow:none;image-rendering:-webkit-optimizeContrast}
 
 /* القائمة دائمًا منسدلة تحت زر ☰ في كل عروض الشاشة */
 html .top-bar .nav-menu-panel{
@@ -190,25 +184,29 @@ html .top-bar .bac-install-btn.bac-intro svg{animation:bacInstArrow .9s ease-in-
   100%{box-shadow:0 0 0 14px transparent,0 6px 18px rgba(0,0,0,.35)}}
 @keyframes bacInstArrow{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
 
-/* الشاشات: النصوص تظهر على الواسعة وتختفي تدريجيًا على الضيقة */
+/* ---------- الهاتف والأجهزة الصغيرة: الشريط العلوي ----------
+   الترتيب من اليمين: ☰ ← الشعار ← المؤقت ← النشاطات ← حفظ/تنزيل، وزر الوضع الداكن في أقصى اليسار.
+   لتغيير حجم الأزرار على الهاتف عدّل الرقم 38px أدناه (في 3 أماكن). */
 @media (max-width:820px){
-  html .top-bar .bac-nature-btn .bac-btn-label{display:none}
-  html .top-bar .bac-nature-btn{width:44px;padding:0}
-}
-@media (max-width:820px){
-  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-sl-btn) .bac-btn-label{display:none}
-  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-sl-btn){width:44px;padding:0}
-}
-@media (max-width:700px){
-  html .top-bar{padding:8px 12px}
-  html .top-bar .bac-brand{font-size:22px}
+  html .top-bar .bac-btn-label{display:none}
+  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-nature-btn,.bac-install-btn,.bac-sl-btn){width:44px;padding:0}
 }
 @media (max-width:560px){
-  html .top-bar .bac-install-btn:not(.bac-intro){width:44px;padding:0}
-  html .top-bar .bac-install-btn:not(.bac-intro) .bac-btn-label{display:none}
+  html .top-bar{padding:6px 8px 6px 64px;gap:6px}
+  html .top-bar #navMenuBtn,
+  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-install-btn,.bac-sl-btn){
+    width:38px;height:38px;min-width:38px;padding:0;border-radius:11px}
+  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-install-btn,.bac-sl-btn) svg{width:18px;height:18px}
+  html .top-bar .bac-nature-btn{display:none}
+  html .top-bar .bac-brand{font-size:20px}
+  html .top-bar .theme-switch{left:8px;width:50px;height:28px}
+  html .top-bar .theme-switch .theme-switch-thumb{top:4px;left:27px;width:20px;height:20px}
+  html[data-theme="light"] .top-bar .theme-switch .theme-switch-thumb{left:3px}
+  html .top-bar .theme-switch-icon{font-size:11px}
+  html .top-bar .nav-menu-panel{top:calc(100% + 8px);right:6px;min-width:220px}
+  html .bac-notif-panel{top:72px}
 }
 
-@media (max-width:480px){html .top-bar{padding-left:80px}html .top-bar .theme-switch{left:12px}}
 /* ---------- 4) اللوحة الذكية: البسملة + آخر النشاطات ----------
    عمود البسملة له عرض محدد (clamp) وليس auto: العرض بالنسبة المئوية
    داخل عمود auto كان يجعل العمود يتمدد بحجم الصورة الأصلي ويسحق عمود الدروس. */
