@@ -92,6 +92,10 @@ html .top-bar .theme-switch{position:absolute;left:22px;top:0;bottom:0;margin:au
 /* الشعار الصورة يحلّ محل حرف O: يجب أن يلتصق بـ «btiko» (gap:0 مهم) */
 html .top-bar .bac-brand{gap:0}
 html .bac-brand .bac-brand-logo{margin-right:-0.14em;width:auto;height:1.15em;max-width:none;flex-shrink:0;object-fit:contain;
+   /* الداكن: logo.png — الفاتح: logo2.png (نفس الأبعاد) */
+  html .bac-brand .bac-logo-light{display:none}
+  html[data-theme="light"] .bac-brand .bac-logo-light{display:inline-block}
+  html[data-theme="light"] .bac-brand .bac-logo-dark{display:none}
   border-radius:0;box-shadow:none;image-rendering:-webkit-optimizeContrast}
 
 /* القائمة دائمًا منسدلة تحت زر ☰ في كل عروض الشاشة */
@@ -203,22 +207,8 @@ html .top-bar .bac-install-btn.bac-intro svg{animation:bacInstArrow .9s ease-in-
   html .top-bar .bac-install-btn:not(.bac-intro){width:44px;padding:0}
   html .top-bar .bac-install-btn:not(.bac-intro) .bac-btn-label{display:none}
 }
-@media (max-width:480px){
-  html .top-bar{gap:6px}
-  /* #navMenuBtn بالمعرّف (لا .nav-menu-btn) حتى لا ينكمش زر «تخطي المرحلة» في play.html */
-  html .top-bar :is(.bac-timer-btn,.bac-notif-btn,.bac-nature-btn,.bac-sl-btn),
-  html .top-bar #navMenuBtn{
-    width:40px;min-width:40px;height:40px;border-radius:12px;padding:0}
-  html .top-bar .bac-install-btn{height:40px;min-width:40px;border-radius:12px}
-  html .top-bar .bac-install-btn:not(.bac-intro){width:40px;padding:0}
-  html .top-bar .bac-install-btn.bac-intro{padding:0 11px}
-  html .top-bar .bac-brand{font-size:20px}
-  html .top-bar .nav-menu-panel{right:8px;min-width:220px}
-}
-@media (max-width:480px){html .top-bar{padding-left:80px}html .top-bar .theme-switch{left:12px}}
-@media (max-width:420px){html .top-bar .theme-switch{zoom:.82}html .top-bar{padding-left:70px}}
-@media (max-width:400px){html .top-bar .bac-brand span{display:none}}
 
+@media (max-width:480px){html .top-bar{padding-left:80px}html .top-bar .theme-switch{left:12px}}
 /* ---------- 4) اللوحة الذكية: البسملة + آخر النشاطات ----------
    عمود البسملة له عرض محدد (clamp) وليس auto: العرض بالنسبة المئوية
    داخل عمود auto كان يجعل العمود يتمدد بحجم الصورة الأصلي ويسحق عمود الدروس. */
@@ -460,3 +450,10 @@ html .bac-change-branch-link.bac-save-branch-link:hover{
   html .top-bar .bac-install-btn svg,html .top-bar .bac-nature-btn.playing svg,
   html .bac-change-branch-link.bac-save-branch-link{animation:none!important}
 }
+/* الداكن: logo.png فقط */
+html .top-bar .bac-brand img.bac-logo-light{display:none!important}
+html .top-bar .bac-brand img.bac-logo-dark{display:block!important}
+
+/* الفاتح: logo2.png فقط */
+html[data-theme="light"] .top-bar .bac-brand img.bac-logo-dark{display:none!important}
+html[data-theme="light"] .top-bar .bac-brand img.bac-logo-light{display:block!important}

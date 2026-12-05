@@ -184,7 +184,7 @@
      --------------------------------------------------------- */
   function injectDesignCss() {
     ['background.css'].forEach(function (n) {
-      if (document.querySelector('link[data-bac-css="' + n + '"]')) return;
+      if (document.querySelector('link[data-bac-css="' + n + '"], link[href$="' + n + '"]')) return;
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = siblingUrl(n); l.setAttribute('data-bac-css', n);
       document.head.appendChild(l);
@@ -213,8 +213,23 @@
   applyStoredTheme();
   safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
   safeRun(injectDesignCss, 'طبقات التصميم');
-  safeRun(function () { loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {}); }, 'أيقونات بدل الإيموجي');
-  safeRun(function () { loadScriptTag(siblingUrl('background.js')).catch(function () {}); }, 'الخلفية');
+  /* وعود التحميل الأساسية: لا تُكشف الصفحة إلا بعد اكتمالها (انظر bacRevealWhenReady) */
+  var bacPending = [];
+  safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {})); }, 'أيقونات بدل الإيموجي');
+  safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('background.js')).catch(function () {})); }, 'الخلفية');
+
+  /* كشف الصفحة بعد جاهزية التنسيق والأيقونات (مع مهلة أمان) */
+  function bacReveal() { document.documentElement.classList.remove('bac-pre'); }
+  function bacRevealWhenReady() {
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      window.requestAnimationFrame(function () { window.requestAnimationFrame(bacReveal); });
+    }
+    Promise.all(bacPending).then(go, go);
+    setTimeout(go, 1800);
+  }
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
      حتى لا تظهر لحظة قبل القارئ. تُزال الفئة تلقائيًا إن تعذّر فتح القارئ. */
@@ -2536,7 +2551,10 @@ window.addEventListener('bac-reader-change', function () {
     a.className = 'bac-brand';
     a.href = bacNavPathPrefix() + 'index.html';
     a.setAttribute('aria-label', 'Obtiko');
-    a.innerHTML = '<img class="bac-brand-logo" style="height:1.15em;width:auto;max-width:none" src="' + bacNavPathPrefix() + 'assets/logo.png" alt="" decoding="async"><span>bt<b>iko</b></span>';
+    a.innerHTML =
+     '<img class="bac-brand-logo bac-logo-dark" src="' + bacNavPathPrefix() + 'assets/logo.png" alt="" decoding="async">' +
+     '<img class="bac-brand-logo bac-logo-light" src="' + bacNavPathPrefix() + 'assets/logo2.png" alt="" decoding="async">' +
+     '<span>bt<b>iko</b></span>';
     topBar.insertBefore(a, topBar.firstChild);
   }
 
@@ -2610,10 +2628,10 @@ window.addEventListener('bac-reader-change', function () {
 
   function initDesignV2() {
     injectDesignCss();
-    loadScriptTag(siblingUrl('icons.js')).then(function () {
+    bacPending.push(loadScriptTag(siblingUrl('icons.js')).then(function () {
       if (window.BacIcons) window.BacIcons.decorate();
       initRecentLessons();
-    }).catch(function () {});
+    }).catch(function () {}));
   }
 
 
@@ -2747,6 +2765,7 @@ window.addEventListener('bac-reader-change', function () {
     safeRun(initCountdownBranchAction, 'رابط تغيير الشعبة أسفل العدّاد');
     safeRun(removeHomeBackButtons, 'إزالة أزرار العودة إلى الرئيسية');
     safeRun(initOverscrollHome, 'دائرة العودة عند التمرير للأسفل');
+    safeRun(bacRevealWhenReady, 'كشف الصفحة بعد جاهزية التنسيق');
   }
 
   if (document.readyState === 'loading') {

@@ -2,7 +2,6 @@
    Obtiko - Production Stylesheet
    الملف الموحد النظيف بعد المراجعة التقنية وحل تعارضات التفاعل
    ========================================================== */
-@import url("background.css");
 * {
     margin: 0;
     padding: 0;
@@ -72,6 +71,11 @@ html[data-theme="light"] {
 
 html, body {
     transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+/* ظهور تدريجي للصفحة بعد اكتمال التنسيق (يمنع وميض التشوّه) */
+body {
+    transition: opacity 0.25s ease, background-color 0.4s ease, color 0.4s ease;
 }
 
 body {
