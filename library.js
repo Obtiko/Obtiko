@@ -250,6 +250,38 @@ function initPreviewObserver() {
    مرتبط بنفس ملف PDF الخاص بالكتاب (book.pdf) — لا صور خارجية ولا
    أغلفة مصطنعة إطلاقًا.
    --------------------------------------------------------- */
+/* ---- طابور الأغلفة: 3 كتب كحد أقصى في وقت واحد (بدل تحميل كل الكتب معًا) ---- */
+var COVER_W = 320;
+var COVER_CACHE = "obtiko_cover_v1:";
+var coverQueue = [], activeCovers = 0, MAX_COVERS = 3, coversPaused = false;
+
+function pumpCovers() {
+    while (!coversPaused && activeCovers < MAX_COVERS && coverQueue.length) {
+        var job = coverQueue.shift();
+        activeCovers++;
+        job(function () { activeCovers--; pumpCovers(); });
+    }
+}
+function setCoversPaused(v) { coversPaused = v; if (!v) pumpCovers(); }
+
+/* أثناء فتح القارئ نوقف تحميل الأغلفة الجديدة كي لا تزاحم الكتاب المفتوح على الشبكة */
+window.addEventListener("bac-reader-change", function () {
+    setCoversPaused(!!document.querySelector(".bac-rd.open"));
+});
+
+function coverKey(b) { return COVER_CACHE + b.pdf + "|" + b.coverPage; }
+function getCachedCover(b) { try { return localStorage.getItem(coverKey(b)); } catch (e) { return null; } }
+function setCachedCover(b, url) { try { localStorage.setItem(coverKey(b), url); } catch (e) {} }
+
+function showCoverImage(coverWrap, src, title, onFail) {
+    var im = new Image();
+    im.alt = title;
+    im.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
+    im.onload = function () { coverWrap.innerHTML = ""; coverWrap.appendChild(im); };
+    im.onerror = onFail || function () {};
+    im.src = src;
+}
+
 function loadCover(cardEl) {
     var book = books.find(function (b) { return b._id === cardEl.dataset.id; });
     if (!book) return;
@@ -257,79 +289,74 @@ function loadCover(cardEl) {
     var coverWrap = cardEl.querySelector(".book-cover-wrap");
     if (!coverWrap || coverWrap.dataset.loaded === "1") return;
 
+    /* غلاف مخصص ثابت */
+    if (book.coverImage) {
+        coverWrap.dataset.loaded = "1";
+        showCoverImage(coverWrap, book.coverImage, book.title, function () {
+            console.error('[Obtiko][مكتبة] تعذّر تحميل صورة الغلاف المخصصة: ' + book.coverImage);
+            coverWrap.dataset.loaded = "0";
+            coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
+        });
+        return;
+    }
+
+    /* غلاف محفوظ مسبقًا في المتصفح: يظهر فورًا بلا أي طلب شبكة */
+    var cached = getCachedCover(book);
+    if (cached) {
+        coverWrap.dataset.loaded = "1";
+        showCoverImage(coverWrap, cached, book.title, function () {
+            try { localStorage.removeItem(coverKey(book)); } catch (e) {}
+            coverWrap.dataset.loaded = "0";
+            loadCover(cardEl);
+        });
+        return;
+    }
+
     if (!window.pdfjsLib) {
-        /* pdf.js لم يُحمَّل بعد (اتصال بطيء مثلاً) — أعد المحاولة قريبًا بدل
-           الاستسلام فورًا وترك أيقونة بديلة فقط. */
         setTimeout(function () { loadCover(cardEl); }, 400);
         return;
     }
 
     coverWrap.dataset.loaded = "1";
+    coverQueue.push(function (done) {
+        /* البطاقة حُذفت من الصفحة (بحث/تصفية) أثناء الانتظار */
+        if (!document.body.contains(coverWrap)) { coverWrap.dataset.loaded = "0"; done(); return; }
 
-    /* إن كان الكتاب يملك حقل coverImage (غلاف مخصص ثابت)، تُستخدم هذه
-       الصورة مباشرة بدل توليد الغلاف من صفحة الـPDF عبر pdf.js. هذا خاص
-       فقط بالكتب التي تحمل هذا الحقل، ولا يغيّر آلية توليد الأغلفة
-       الافتراضية (من الصفحة الأولى أو coverPage) لبقية كتب المكتبة. */
-    if (book.coverImage) {
-        var customImg = new Image();
-        customImg.alt = book.title;
-        customImg.loading = "lazy";
-        customImg.style.width = "100%";
-        customImg.style.height = "100%";
-        customImg.style.objectFit = "cover";
-        customImg.style.display = "block";
-        customImg.onload = function () {
-            coverWrap.innerHTML = "";
-            coverWrap.appendChild(customImg);
-        };
-        customImg.onerror = function () {
-            console.error(
-                '[Obtiko][مكتبة] تعذّر تحميل صورة الغلاف المخصصة للكتاب "' + book.title + '" من: ' + book.coverImage +
-                (isFileProtocol() ? ' — ' + FILE_PROTOCOL_HINT : ' — تحقّق من أنّ الصورة موجودة فعليًا بهذا المسار.')
-            );
+        /* disableAutoFetch: يمنع pdf.js من تنزيل الكتاب كاملًا في الخلفية لمجرد رسم الغلاف */
+        var task = window.pdfjsLib.getDocument({
+            url: book.pdf,
+            rangeChunkSize: 65536,
+            disableAutoFetch: true,
+            disableStream: true
+        });
+
+        task.promise.then(function (pdf) {
+            return pdf.getPage(Math.min(book.coverPage || 1, pdf.numPages));
+        }).then(function (page) {
+            var base = page.getViewport({ scale: 1 });
+            var vp = page.getViewport({ scale: COVER_W / base.width });
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(vp.width);
+            canvas.height = Math.ceil(vp.height);
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+                coverWrap.innerHTML = "";
+                coverWrap.appendChild(canvas);
+                try { setCachedCover(book, canvas.toDataURL("image/jpeg", 0.72)); } catch (e) {}
+            });
+        }).catch(function (err) {
+            console.error('[Obtiko][مكتبة] تعذّر توليد غلاف "' + book.title + '" من: ' + book.pdf +
+                (isFileProtocol() ? ' — ' + FILE_PROTOCOL_HINT : ''), err);
             coverWrap.dataset.loaded = "0";
             coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
-        };
-        customImg.src = book.coverImage;
-        return;
-    }
-
-    var loadingTask = window.pdfjsLib.getDocument({ url: book.pdf, rangeChunkSize: 65536 });
-
-    loadingTask.promise.then(function (pdf) {
-        var pageNum = Math.min(book.coverPage || 1, pdf.numPages);
-        return pdf.getPage(pageNum);
-    }).then(function (page) {
-        var targetWidth = (coverWrap.clientWidth || 220) * (window.devicePixelRatio || 1);
-        var baseViewport = page.getViewport({ scale: 1 });
-        var scale = targetWidth / baseViewport.width;
-        var viewport = page.getViewport({ scale: scale });
-
-        var canvas = document.createElement("canvas");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        var ctx = canvas.getContext("2d");
-
-        return page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function () {
-            coverWrap.innerHTML = "";
-            coverWrap.appendChild(canvas);
-            try { loadingTask.destroy(); } catch (e) {}
+        }).then(function () {
+            try { task.destroy(); } catch (e) {}
+            done();
         });
-    }).catch(function (err) {
-        /* تعذّر توليد الغلاف (مسار الملف خاطئ أو الملف غير مرفوع بعد) —
-           نُبقي أيقونة بديلة بسيطة بدل ترك المكان فارغًا، دون التأثير
-           على بقية البطاقات أو منع القراءة/التنزيل.
-           تُسجَّل تفاصيل الخطأ الحقيقية هنا في الـ Console (F12 → Console)
-           لتسهيل معرفة السبب الفعلي: 404 (الملف غير موجود بهذا المسار)،
-           فشل الشبكة، أو الصفحة مفتوحة عبر file:// بدل خادم محلي. */
-        console.error(
-            '[Obtiko][مكتبة] تعذّر توليد غلاف الكتاب "' + book.title + '" من الملف: ' + book.pdf +
-            (isFileProtocol() ? ' — ' + FILE_PROTOCOL_HINT : ' — تحقّق من تبويب Network في أدوات المطوّر لمعرفة رمز الحالة (404 يعني أنّ الملف غير موجود بهذا المسار).'),
-            err
-        );
-        coverWrap.dataset.loaded = "0";
-        coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
     });
+    pumpCovers();
 }
 
 /* ---------------------------------------------------------
@@ -471,6 +498,7 @@ function openReader(book) {
         return;
     }
     ensureReader();
+    setCoversPaused(true);
     currentReaderBook = book;
     destroyReaderTask();
     readerRequestId++;
@@ -503,6 +531,7 @@ function closeReader() {
     var frame = document.getElementById("pdfReaderFrame");
     if (frame) frame.innerHTML = "";
     document.body.style.overflow = "";
+    setCoversPaused(false);
     currentReaderBook = null;
 }
 
