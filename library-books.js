@@ -205,7 +205,7 @@ var LIBRARY_BOOKS = [
         pdf: FILES_BASE + "Success Visa in Physical Sciences - Part 3.pdf",
         /* غلاف مخصص لهذا الكتاب فقط: صورة صغيرة تبقى داخل الموقع نفسه
            (مجلد library/covers/ في مستودع الموقع، لا تحذفه). */
-        coverImage: "library/covers/success-visa-part3-cover.png"
+        coverImage: FILES_BASE + "covers/success-visa-part3-cover.png"
     }
 
 ];

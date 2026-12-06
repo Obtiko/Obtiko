@@ -1,27 +1,23 @@
 /* ============================================================
    Obtiko — library.js
-   منطق مكتبة الكتب: بناء البطاقات من LIBRARY_BOOKS (المعرّفة في
-   library-books.js ويجب تحميله قبل هذا الملف)، البحث الفوري،
-   التصفية حسب المادة، الترتيب، توليد صور غلاف حقيقية من الصفحة
-   الأولى (أو المحددة) لكل PDF عبر pdf.js دون تحميل الملف كاملاً
-   وفقط عند دخول البطاقة نطاق الرؤية، وعارض قراءة كامل داخل الموقع
-   يرسم كل صفحات الكتاب فعليًا كصور Canvas متتالية (بدل الاعتماد
-   على iframe الذي يظهر فارغًا على كثير من متصفحات الجوال).
-   يعتمد أيضًا على script.js (الشريط العلوي، الثيم، downloadTopic).
+   منطق مكتبة الكتب: بناء البطاقات من LIBRARY_BOOKS (library-books.js)،
+   البحث الفوري، التصفية، الترتيب، وعارض القراءة.
 
-   ⚠️ تعديل تشخيصي (لا يغيّر أي سلوك ظاهر أو تصميم): كل خطأ في تحميل
-   غلاف أو محتوى كتاب كان سابقًا "يُبتلع" بصمت داخل catch() بلا أي أثر.
-   الآن يُطبع في الـ Console (F12) سبب الفشل الحقيقي (404، فشل fetch،
-   ملف تالف...)، مع تنبيه خاص إن كانت الصفحة مفتوحة عبر file:// بدل
-   خادم محلي، لأن هذا يمنع المتصفح من تحميل ملفات PDF إطلاقًا.
+   ترتيب تحميل الغلاف (من الأسرع إلى الأبطأ):
+     1) book.coverImage          ← صورة جاهزة تُعرض فورًا بلا pdf.js
+     2) LIBRARY_COVERS[ملف الـPDF] ← صورة جاهزة ولّدها سكربت Python (library-covers.js)
+     3) كاش localStorage          ← غلاف سبق رسمه في هذا المتصفح
+     4) pdf.js                    ← الحل الأخير: طابور بأولوية للظاهر على الشاشة،
+                                    مع مهلة 12 ثانية ثم أيقونة بديلة وإعادة محاولة بالضغط.
+
+   يجب تحميل library-books.js (وبعده library-covers.js إن وُجد) قبل هذا الملف.
    ============================================================ */
 
 (function () {
 'use strict';
 
 /* ---------------------------------------------------------
-   1. المواد المتاحة للتصفية (الترتيب هو ترتيب ظهور الأزرار)
-   المفتاح هنا يجب أن يطابق حرفيًا قيمة "subject" في كل كتاب.
+   1. المواد المتاحة للتصفية
    --------------------------------------------------------- */
 var LIBRARY_SUBJECTS = [
     "الرياضيات",
@@ -39,15 +35,20 @@ var LIBRARY_SUBJECTS = [
 
 var books = (typeof LIBRARY_BOOKS !== "undefined" && Array.isArray(LIBRARY_BOOKS)) ? LIBRARY_BOOKS : [];
 
-/* تطبيع: أي مادة غير موجودة في القائمة أعلاه تُصنَّف "مواد أخرى"
-   حتى لا يختفي أي كتاب بسبب خطأ إملائي بسيط في بيانات الكتاب. */
+/* خريطة الأغلفة الجاهزة: اسم ملف PDF ← مسار الصورة (يولّدها make_covers.py) */
+var COVER_MAP = (typeof LIBRARY_COVERS !== "undefined" && LIBRARY_COVERS) ? LIBRARY_COVERS : {};
+
+function baseName(path) {
+    var parts = String(path).split("/");
+    try { return decodeURIComponent(parts[parts.length - 1]); } catch (e) { return parts[parts.length - 1]; }
+}
+
 books.forEach(function (b, i) {
     b._id = "book-" + i;
     if (LIBRARY_SUBJECTS.indexOf(b.subject) === -1) b.subject = "مواد أخرى";
-    /* coverPage: رقم صفحة الـPDF التي تُستخدم كغلاف لهذا الكتاب تحديدًا.
-       إن لم يُذكر الحقل في library-books.js، تُستخدم الصفحة 1 تلقائيًا
-       (نفس السلوك الافتراضي القديم لكل الكتب غير المحدَّدة). */
     if (!b.coverPage || b.coverPage < 1) b.coverPage = 1;
+    /* ربط الغلاف الجاهز تلقائيًا دون تعديل كل كتاب يدويًا (coverImage الصريح له الأولوية) */
+    if (!b.coverImage && COVER_MAP[baseName(b.pdf)]) b.coverImage = COVER_MAP[baseName(b.pdf)];
 });
 
 var state = { query: "", subject: "الكل", sort: "newest" };
@@ -55,21 +56,12 @@ var state = { query: "", subject: "الكل", sort: "newest" };
 /* ---------------------------------------------------------
    2. أدوات مساعدة
    --------------------------------------------------------- */
-function qs(sel, ctx) { return (ctx || document).querySelector(sel); }
 function on(el, evt, fn, opts) { if (el) el.addEventListener(evt, fn, opts); }
 function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function baseName(path) {
-    var parts = String(path).split("/");
-    try { return decodeURIComponent(parts[parts.length - 1]); } catch (e) { return parts[parts.length - 1]; }
-}
 
-/* يكشف إن كانت الصفحة مفتوحة مباشرة من القرص (file://) بدل خادم
-   محلي/استضافة حقيقية. في هذه الحالة يمنع المتصفح (Chrome وغيره)
-   طلبات fetch/XHR لملفات PDF المحلية لأسباب أمنية، فتفشل كل من
-   الأغلفة والقراءة بصمت دون أي سبب واضح للمستخدم. */
 function isFileProtocol() {
     return typeof location !== "undefined" && location.protocol === "file:";
 }
@@ -79,7 +71,7 @@ var FILE_PROTOCOL_HINT =
     "(مثل امتداد Live Server في VS Code، أو أي استضافة حقيقية مثل GitHub Pages) ثم أعد المحاولة.";
 
 /* ---------------------------------------------------------
-   3. بناء أزرار تصفية المواد مع عدد الكتب بجانب كل مادة
+   3. أزرار تصفية المواد
    --------------------------------------------------------- */
 function renderChips() {
     var wrap = document.getElementById("libraryChips");
@@ -89,12 +81,11 @@ function renderChips() {
     var counts = {};
     books.forEach(function (b) { counts[b.subject] = (counts[b.subject] || 0) + 1; });
 
-    var allChip = makeChip("الكل", books.length, state.subject === "الكل");
-    wrap.appendChild(allChip);
+    wrap.appendChild(makeChip("الكل", books.length, state.subject === "الكل"));
 
     LIBRARY_SUBJECTS.forEach(function (subj) {
         var count = counts[subj] || 0;
-        if (count === 0) return; /* لا داعي لعرض مادة لا تحتوي أي كتاب بعد */
+        if (count === 0) return;
         wrap.appendChild(makeChip(subj, count, state.subject === subj));
     });
 }
@@ -130,7 +121,6 @@ function getVisibleBooks() {
     } else if (state.sort === "subject") {
         list = list.slice().sort(function (a, b) { return a.subject.localeCompare(b.subject, "ar"); });
     } else {
-        /* "newest": نفس ترتيب الإدراج في library-books.js، الأحدث أولًا */
         list = list.slice().reverse();
     }
 
@@ -140,6 +130,8 @@ function getVisibleBooks() {
 /* ---------------------------------------------------------
    5. بناء بطاقة كتاب واحدة
    --------------------------------------------------------- */
+var SKELETON_HTML = '<div class="book-cover-skeleton"></div><span class="book-cover-icon">📕</span>';
+
 function buildCard(book) {
     var card = document.createElement("div");
     card.className = "book-card";
@@ -147,7 +139,19 @@ function buildCard(book) {
 
     var coverWrap = document.createElement("div");
     coverWrap.className = "book-cover-wrap";
-    coverWrap.innerHTML = '<div class="book-cover-skeleton"></div><span class="book-cover-icon">📕</span>';
+    coverWrap.innerHTML = SKELETON_HTML;
+
+    /* إعادة المحاولة عند الضغط على الغلاف بعد فشله أو انتهاء مهلته */
+    coverWrap.addEventListener("click", function () {
+        if (coverWrap.dataset.failed !== "1") return;
+        coverWrap.dataset.failed = "0";
+        coverWrap.dataset.loaded = "0";
+        coverWrap.dataset.tries = "0";
+        coverWrap.style.cursor = "";
+        coverWrap.removeAttribute("title");
+        coverWrap.innerHTML = SKELETON_HTML;
+        loadCover(card, true); /* true = تجاوز الصورة الجاهزة والمحاولة عبر pdf.js */
+    });
 
     var info = document.createElement("div");
     info.className = "book-info";
@@ -186,11 +190,54 @@ function buildCard(book) {
     card.appendChild(info);
     card.appendChild(actions);
 
+    /* غلاف جاهز: يُعرض فورًا في الحال دون انتظار IntersectionObserver ولا pdf.js.
+       التحميل الكسول يتولاه المتصفح نفسه عبر loading="lazy". */
+    if (book.coverImage) {
+        attachReadyCover(card, coverWrap, book);
+    }
+
     return card;
 }
 
 /* ---------------------------------------------------------
-   6. رسم الشبكة كاملة + مراقبة الظهور لتحميل الأغلفة لاحقًا
+   6. الأغلفة الجاهزة (بلا pdf.js)
+   --------------------------------------------------------- */
+function makeCoverImg(src, title) {
+    var im = new Image();
+    im.alt = title;
+    im.width = 360;            /* أبعاد ثابتة تمنع قفزات التخطيط (النسبة 3/4) */
+    im.height = 480;
+    im.loading = "lazy";
+    im.decoding = "async";
+    im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s ease";
+    im.src = src;
+    return im;
+}
+
+function attachReadyCover(card, coverWrap, book) {
+    coverWrap.dataset.loaded = "1";
+    var im = makeCoverImg(book.coverImage, book.title);
+    im.onload = function () {
+        var sk = coverWrap.querySelector(".book-cover-skeleton");
+        var ic = coverWrap.querySelector(".book-cover-icon");
+        if (sk) sk.remove();
+        if (ic) ic.remove();
+        im.style.opacity = "1";
+    };
+    im.onerror = function () {
+        /* الصورة الجاهزة غير موجودة: نرجع للحل الأخير (pdf.js) بدل ترك بطاقة فارغة */
+        console.error('[Obtiko][مكتبة] تعذّر تحميل صورة الغلاف: ' + book.coverImage);
+        if (im.parentNode) im.parentNode.removeChild(im);
+        coverWrap.dataset.loaded = "0";
+        book._coverImageFailed = true;
+        if (previewObserver) previewObserver.observe(card);
+        else loadCover(card);
+    };
+    coverWrap.appendChild(im);
+}
+
+/* ---------------------------------------------------------
+   7. رسم الشبكة + مراقبة الظهور (للكتب بلا صورة جاهزة فقط)
    --------------------------------------------------------- */
 var previewObserver = null;
 
@@ -216,17 +263,17 @@ function renderGrid() {
     list.forEach(function (book) { frag.appendChild(buildCard(book)); });
     grid.appendChild(frag);
 
-    /* ملاحظة: تم حذف عرض "عدد الكتب" من الواجهة بطلب صريح — العنصر
-       libraryResultsCount لم يعد موجودًا في library.html، فلم يعد هناك
-       داعٍ لتحديث أي نص عدّاد هنا. */
-
     initPreviewObserver();
 }
 
 function initPreviewObserver() {
-    var cards = document.querySelectorAll(".book-card");
+    /* نراقب فقط البطاقات التي ليس لها غلاف جاهز (الباقي يتولاه المتصفح) */
+    var cards = Array.prototype.filter.call(document.querySelectorAll(".book-card"), function (card) {
+        var wrap = card.querySelector(".book-cover-wrap");
+        return wrap && wrap.dataset.loaded !== "1";
+    });
+
     if (!("IntersectionObserver" in window)) {
-        /* دعم احتياطي: تحميل الجميع مباشرة إن تعذّر استخدام IntersectionObserver */
         cards.forEach(function (card) { loadCover(card); });
         return;
     }
@@ -237,37 +284,59 @@ function initPreviewObserver() {
                 observer.unobserve(entry.target);
             }
         });
-    }, { root: null, rootMargin: "250px 0px", threshold: 0.01 });
+    }, { root: null, rootMargin: "120px 0px", threshold: 0.01 }); /* هامش أصغر: لا نحمّل ما هو بعيد */
 
     cards.forEach(function (card) { previewObserver.observe(card); });
 }
 
 /* ---------------------------------------------------------
-   7. توليد صورة الغلاف من صفحة الـPDF المحددة لكل كتاب عبر حقل
-   coverPage (الصفحة 1 افتراضيًا إن لم يُحدَّد الحقل) عبر pdf.js.
-   pdf.js يطلب الملف بأجزاء (Range Requests) عند دعم الخادم لذلك،
-   فلا يتم تنزيل ملف الـPDF كاملاً فقط لعرض الغلاف، والغلاف دائمًا
-   مرتبط بنفس ملف PDF الخاص بالكتاب (book.pdf) — لا صور خارجية ولا
-   أغلفة مصطنعة إطلاقًا.
+   8. توليد الغلاف عبر pdf.js (الحل الأخير) — طابور بأولوية ومهلة
    --------------------------------------------------------- */
-/* ---- طابور الأغلفة: 3 كتب كحد أقصى في وقت واحد (بدل تحميل كل الكتب معًا) ---- */
 var COVER_W = 320;
 var COVER_CACHE = "obtiko_cover_v1:";
-var coverQueue = [], activeCovers = 0, MAX_COVERS = 3, coversPaused = false;
+var COVER_TIMEOUT = 12000;       /* مهلة كل غلاف بالمللي ثانية */
+var MAX_COVERS = 4;              /* عدد الأغلفة المتزامنة */
+var coverQueue = [], activeCovers = 0, coversPaused = false;
+
+/* هل البطاقة ظاهرة الآن (أو قريبة جدًا) على الشاشة؟ */
+function isOnScreen(el) {
+    if (!el || !document.body.contains(el)) return false;
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    return r.bottom > 0 && r.top < vh;
+}
+
+/* يختار المهمة التالية: الظاهرة على الشاشة أولًا، ثم الأقرب لأعلى الصفحة */
+function takeNextJob() {
+    /* نحذف مهام البطاقات التي أُزيلت من الصفحة (بحث/تصفية) */
+    coverQueue = coverQueue.filter(function (j) { return document.body.contains(j.card); });
+    if (!coverQueue.length) return null;
+    var best = -1, bestTop = Infinity;
+    coverQueue.forEach(function (j, i) {
+        if (!isOnScreen(j.card)) return;
+        var top = j.card.getBoundingClientRect().top;
+        if (top < bestTop) { bestTop = top; best = i; }
+    });
+    return coverQueue.splice(best >= 0 ? best : 0, 1)[0];
+}
 
 function pumpCovers() {
-    while (!coversPaused && activeCovers < MAX_COVERS && coverQueue.length) {
-        var job = coverQueue.shift();
+    while (!coversPaused && activeCovers < MAX_COVERS) {
+        var job = takeNextJob();
+        if (!job) return;
         activeCovers++;
-        job(function () { activeCovers--; pumpCovers(); });
+        job.run(function () { activeCovers--; pumpCovers(); });
     }
 }
 function setCoversPaused(v) { coversPaused = v; if (!v) pumpCovers(); }
 
-/* أثناء فتح القارئ نوقف تحميل الأغلفة الجديدة كي لا تزاحم الكتاب المفتوح على الشبكة */
+/* أثناء فتح القارئ نوقف تحميل الأغلفة الجديدة كي لا تزاحم الكتاب المفتوح */
 window.addEventListener("bac-reader-change", function () {
     setCoversPaused(!!document.querySelector(".bac-rd.open"));
 });
+
+/* عند التمرير نعيد ترتيب الأولوية للمهام المنتظرة (يحدث عند اكتمال أي مهمة تلقائيًا) */
+on(window, "scroll", function () { if (coverQueue.length) pumpCovers(); }, { passive: true });
 
 function coverKey(b) { return COVER_CACHE + b.pdf + "|" + b.coverPage; }
 function getCachedCover(b) { try { return localStorage.getItem(coverKey(b)); } catch (e) { return null; } }
@@ -276,63 +345,107 @@ function setCachedCover(b, url) { try { localStorage.setItem(coverKey(b), url); 
 function showCoverImage(coverWrap, src, title, onFail) {
     var im = new Image();
     im.alt = title;
+    im.width = 360;
+    im.height = 480;
+    im.decoding = "async";
     im.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
     im.onload = function () { coverWrap.innerHTML = ""; coverWrap.appendChild(im); };
     im.onerror = onFail || function () {};
     im.src = src;
 }
 
-function loadCover(cardEl) {
+/* أيقونة بديلة بعد الفشل/المهلة، مع إمكانية إعادة المحاولة بالضغط */
+function showCoverFailed(coverWrap) {
+    coverWrap.dataset.loaded = "0";
+    coverWrap.dataset.failed = "1";
+    coverWrap.style.cursor = "pointer";
+    coverWrap.title = "تعذّر تحميل الغلاف — اضغط لإعادة المحاولة";
+    coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
+}
+
+function ensurePdfWorker() {
+    /* كان تعيين workerSrc في سكربت مضمّن بـ library.html؛ نضمنه هنا لأن pdf.js صار defer */
+    var lib = window.pdfjsLib;
+    if (lib && lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) {
+        lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+    return lib;
+}
+
+/* skipReady = true عند إعادة المحاولة اليدوية أو فشل الصورة الجاهزة */
+function loadCover(cardEl, skipReady) {
     var book = books.find(function (b) { return b._id === cardEl.dataset.id; });
     if (!book) return;
 
     var coverWrap = cardEl.querySelector(".book-cover-wrap");
     if (!coverWrap || coverWrap.dataset.loaded === "1") return;
 
-    /* غلاف مخصص ثابت */
-    if (book.coverImage) {
-        coverWrap.dataset.loaded = "1";
-        showCoverImage(coverWrap, book.coverImage, book.title, function () {
-            console.error('[Obtiko][مكتبة] تعذّر تحميل صورة الغلاف المخصصة: ' + book.coverImage);
-            coverWrap.dataset.loaded = "0";
-            coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
-        });
+    /* 1) غلاف جاهز (يُستخدم هنا فقط إن لم تُنشأ صورته في buildCard) */
+    if (book.coverImage && !skipReady && !book._coverImageFailed) {
+        attachReadyCover(cardEl, coverWrap, book);
         return;
     }
 
-    /* غلاف محفوظ مسبقًا في المتصفح: يظهر فورًا بلا أي طلب شبكة */
+    /* 2) غلاف محفوظ سابقًا في المتصفح: يظهر فورًا بلا أي طلب شبكة */
     var cached = getCachedCover(book);
     if (cached) {
         coverWrap.dataset.loaded = "1";
         showCoverImage(coverWrap, cached, book.title, function () {
             try { localStorage.removeItem(coverKey(book)); } catch (e) {}
             coverWrap.dataset.loaded = "0";
-            loadCover(cardEl);
+            loadCover(cardEl, true);
         });
         return;
     }
 
-    if (!window.pdfjsLib) {
-        setTimeout(function () { loadCover(cardEl); }, 400);
+    /* 3) pdf.js: ننتظر تحميل المكتبة (defer) بحد أقصى ~20 ثانية */
+    var lib = ensurePdfWorker();
+    if (!lib) {
+        var tries = parseInt(coverWrap.dataset.tries || "0", 10) + 1;
+        coverWrap.dataset.tries = String(tries);
+        if (tries > 50) { showCoverFailed(coverWrap); return; }
+        setTimeout(function () { loadCover(cardEl, skipReady); }, 400);
         return;
     }
 
     coverWrap.dataset.loaded = "1";
-    coverQueue.push(function (done) {
-        /* البطاقة حُذفت من الصفحة (بحث/تصفية) أثناء الانتظار */
+
+    coverQueue.push({ card: cardEl, run: function (done) {
+        /* البطاقة حُذفت من الصفحة أثناء الانتظار */
         if (!document.body.contains(coverWrap)) { coverWrap.dataset.loaded = "0"; done(); return; }
 
-        /* disableAutoFetch: يمنع pdf.js من تنزيل الكتاب كاملًا في الخلفية لمجرد رسم الغلاف */
-        var task = window.pdfjsLib.getDocument({
-            url: book.pdf,
-            rangeChunkSize: 65536,
-            disableAutoFetch: true,
-            disableStream: true
-        });
+        var finished = false, task = null, timer = null;
 
-        task.promise.then(function (pdf) {
+        function end(reason, err) {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            try { if (task) task.destroy(); } catch (e) {}
+            if (reason) {
+                console.error('[Obtiko][مكتبة] تعذّر توليد غلاف "' + book.title + '" (' + reason + ') من: ' + book.pdf +
+                    (isFileProtocol() ? ' — ' + FILE_PROTOCOL_HINT : ''), err || "");
+                showCoverFailed(coverWrap);
+            }
+            done();
+        }
+
+        /* مهلة: بعد 12 ثانية نتوقف ونعرض الأيقونة البديلة بدل الانتظار الأبدي */
+        timer = setTimeout(function () { end("timeout"); }, COVER_TIMEOUT);
+
+        var opts = { rangeChunkSize: 65536, disableAutoFetch: true, disableStream: true };
+        var openP = typeof window.bacOpenPdf === "function"
+            ? window.bacOpenPdf(book.pdf, opts)
+            : Promise.resolve(window.pdfjsLib.getDocument(Object.assign({ url: book.pdf }, opts)));
+
+        openP.then(function (t) {
+            task = t;
+            if (finished) { try { t.destroy(); } catch (e) {} return null; }
+            return t.promise;
+        }).then(function (pdf) {
+            if (!pdf || finished) return null;
             return pdf.getPage(Math.min(book.coverPage || 1, pdf.numPages));
         }).then(function (page) {
+            if (!page || finished) return null;
             var base = page.getViewport({ scale: 1 });
             var vp = page.getViewport({ scale: COVER_W / base.width });
             var canvas = document.createElement("canvas");
@@ -342,25 +455,21 @@ function loadCover(cardEl) {
             ctx.fillStyle = "#fff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+                if (finished) return;
                 coverWrap.innerHTML = "";
                 coverWrap.appendChild(canvas);
                 try { setCachedCover(book, canvas.toDataURL("image/jpeg", 0.72)); } catch (e) {}
+                end();
             });
         }).catch(function (err) {
-            console.error('[Obtiko][مكتبة] تعذّر توليد غلاف "' + book.title + '" من: ' + book.pdf +
-                (isFileProtocol() ? ' — ' + FILE_PROTOCOL_HINT : ''), err);
-            coverWrap.dataset.loaded = "0";
-            coverWrap.innerHTML = '<span class="book-cover-icon book-cover-fallback">📕</span>';
-        }).then(function () {
-            try { task.destroy(); } catch (e) {}
-            done();
+            end("error", err);
         });
-    });
+    }});
     pumpCovers();
 }
 
 /* ---------------------------------------------------------
-   8. عارض القراءة داخل الموقع (Modal يعرض كل صفحات الـPDF)
+   9. عارض القراءة داخل الموقع (Modal يعرض كل صفحات الـPDF)
    --------------------------------------------------------- */
 function ensureReader() {
     if (document.getElementById("pdfReaderOverlay")) return;
@@ -395,31 +504,32 @@ function ensureReader() {
 
 var currentReaderBook = null;
 var readerTask = null;
-var readerRequestId = 0; /* يُستخدم لإبطال أي عملية عرض قديمة عند فتح كتاب آخر أو الإغلاق قبل اكتمال التحميل */
+var readerRequestId = 0;
 
 function setReaderStatus(container, html, isError) {
     container.innerHTML = '<div class="pdf-reader-status' + (isError ? " pdf-reader-error" : "") + '">' + html + "</div>";
 }
 
-/* يعرض كل صفحات الـPDF فعليًا كصور Canvas متتالية داخل حاوية قابلة
-   للتمرير، بدل الاعتماد على عارض PDF المدمج في المتصفح عبر iframe
-   (الذي لا يعمل على كثير من متصفحات الجوال ويؤدي لظهور عارض فارغ
-   دون أي محتوى). يستخدم pdf.js الذي تم تحميله مسبقًا لأجل الأغلفة،
-   فلا حاجة لأي مكتبة إضافية، ويعمل بنفس الطريقة على كل أحجام الملفات
-   والصفحات لأنه يرسم كل صفحة بحجمها الحقيقي بشكل مستقل. */
 function renderBookIntoReader(book, container, myRequestId) {
-    if (!window.pdfjsLib) {
+    var lib = ensurePdfWorker();
+    if (!lib) {
         setReaderStatus(container, "تعذّر تحميل عارض PDF في متصفحك. جرّب تنزيل الكتاب بدلًا من ذلك.", true);
         return;
     }
 
     setReaderStatus(container, '<div class="pdf-status-spinner"></div>جارٍ تحميل الكتاب…');
 
-    var loadingTask = window.pdfjsLib.getDocument({ url: book.pdf, rangeChunkSize: 262144 });
-    readerTask = loadingTask;
+    var openP2 = typeof window.bacOpenPdf === "function"
+        ? window.bacOpenPdf(book.pdf, { rangeChunkSize: 262144 })
+        : Promise.resolve(window.pdfjsLib.getDocument({ url: book.pdf, rangeChunkSize: 262144 }));
 
-    loadingTask.promise.then(function (pdf) {
-        if (myRequestId !== readerRequestId) return; /* المستخدم أغلق العارض أو فتح كتابًا آخر أثناء التحميل */
+    openP2.then(function (loadingTask) {
+        readerTask = loadingTask;
+        if (myRequestId !== readerRequestId) { try { loadingTask.destroy(); } catch (e) {} return null; }
+        return loadingTask.promise;
+    }).then(function (pdf) {
+        if (!pdf) return;
+        if (myRequestId !== readerRequestId) return;
 
         container.innerHTML = "";
         var targetWidth = Math.min(container.clientWidth || 760, 900) - 4;
@@ -458,9 +568,6 @@ function renderBookIntoReader(book, container, myRequestId) {
             });
         }
 
-        /* رسم الصفحات بالتتابع (لا بالتوازي) حتى لا تُثقل المتصفح بذاكرة/معالجة
-           زائدة في الكتب الكبيرة، مع ظهور كل صفحة فور اكتمال رسمها فيتمكن
-           المستخدم من البدء بالقراءة والتمرير دون انتظار الكتاب كاملاً. */
         var chain = Promise.resolve();
         for (var i = 1; i <= pdf.numPages; i++) {
             (function (num) {
@@ -470,8 +577,6 @@ function renderBookIntoReader(book, container, myRequestId) {
         return chain;
     }).catch(function (err) {
         if (myRequestId !== readerRequestId) return;
-        /* تُسجَّل تفاصيل الخطأ الحقيقية هنا في الـ Console (F12 → Console)
-           بدل ابتلاعها بصمت كما كان سابقًا، لتسهيل معرفة السبب الفعلي. */
         console.error('[Obtiko][مكتبة] تعذّر تحميل/عرض الكتاب "' + book.title + '" من الملف: ' + book.pdf, err);
 
         var msg = "تعذّر عرض محتوى هذا الكتاب داخل الموقع حاليًا. تأكد من رفع الملف بنفس المسار الصحيح، أو نزّله مباشرة عبر زر التنزيل أعلاه.";
@@ -482,7 +587,7 @@ function renderBookIntoReader(book, container, myRequestId) {
             if (reason) {
                 msg += '<br><br><small style="opacity:.75">تفاصيل تقنية (من Console): ' + esc(reason) + "</small>";
             }
-            msg += '<br><small style="opacity:.75">تحقّق أيضًا من تبويب Network في أدوات المطوّر — رمز 404 يعني أنّ الملف "' + esc(book.pdf) + '" غير موجود فعليًا بهذا المسار داخل مجلد library/.</small>';
+            msg += '<br><small style="opacity:.75">تحقّق أيضًا من تبويب Network في أدوات المطوّر — رمز 404 يعني أنّ الملف "' + esc(book.pdf) + '" غير موجود فعليًا بهذا المسار.</small>';
         }
         setReaderStatus(container, msg, true);
     });
@@ -527,7 +632,7 @@ function closeReader() {
     overlay.classList.remove("open");
     overlay.setAttribute("aria-hidden", "true");
     destroyReaderTask();
-    readerRequestId++; /* يُبطل أي عملية رسم صفحات لا تزال قيد التنفيذ */
+    readerRequestId++;
     var frame = document.getElementById("pdfReaderFrame");
     if (frame) frame.innerHTML = "";
     document.body.style.overflow = "";
@@ -536,12 +641,9 @@ function closeReader() {
 }
 
 /* ---------------------------------------------------------
-   9. الإقلاع: ربط البحث والفرز والتصفية
+   10. الإقلاع: ربط البحث والفرز والتصفية
    --------------------------------------------------------- */
 function init() {
-    /* تنبيه واحد واضح في الـ Console عند الإقلاع إن كانت الصفحة مفتوحة
-       عبر file://، لأن هذا سيمنع كل الأغلفة وكل عمليات القراءة من
-       العمل بغض النظر عن صحة مسارات الملفات. */
     if (isFileProtocol()) {
         console.warn('[Obtiko][مكتبة] ' + FILE_PROTOCOL_HINT);
     }

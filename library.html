@@ -32,13 +32,13 @@
 <link rel="stylesheet" href="style.css">
 <script src="script.js"></script>
 
-<!-- pdf.js: يُستخدم فقط لرسم صورة معاينة من صفحة واحدة من كل PDF (بدون تنزيل الملف كاملاً) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>
-  if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
-</script>
+<!-- اتصال مبكر بالنطاقات الخارجية: يوفّر زمن DNS وTLS قبل أول طلب -->
+<link rel="preconnect" href="https://obtiko.github.io" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+<!-- pdf.js: يُستخدم فقط للكتب التي ليس لها صورة غلاف جاهزة، وللقارئ.
+     defer يمنع حجب رسم الصفحة؛ ويُعيَّن workerSrc داخل library.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 
 <style>
 /* ══ إضافات خاصة بصفحة «مكتبة الكتب» فقط (لا تعدّل style.css المشترك) ══ */
@@ -326,6 +326,8 @@ html[data-theme="light"] .lib-chip.active .lib-chip-count{background:rgba(0,0,0,
 </footer>
 
 <script src="library-books.js"></script>
+<!-- أغلفة جاهزة يولّدها make_covers.py (ملف اختياري، يُنشأ تلقائيًا) -->
+<script src="library-covers.js"></script>
 <script src="library.js"></script>
 
 </body>

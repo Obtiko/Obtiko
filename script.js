@@ -2811,6 +2811,32 @@ window.addEventListener('bac-reader-change', function () {
   }
 
   /* ---------------------------------------------------------
+     فتح PDF عبر طلبات Range يدوية (تعمل حتى عندما يكون الملف على نطاق آخر
+     ولا يكشف الخادم ترويسة Accept-Ranges، فيتجنّب pdf.js تحميل الكتاب كاملًا).
+     يعيد Promise يُحلّ بـ loadingTask. عند أي فشل يرجع للطريقة العادية.
+     --------------------------------------------------------- */
+  window.bacOpenPdf = function (url, opts) {
+    var lib = window.pdfjsLib;
+    function plain() { return lib.getDocument(Object.assign({ url: url }, opts || {})); }
+    if (!lib || !lib.PDFDataRangeTransport || typeof fetch !== 'function') return Promise.resolve(plain());
+    return fetch(url, { method: 'HEAD' }).then(function (r) {
+      var len = parseInt(r.headers.get('content-length'), 10);
+      if (!r.ok || !len) return plain();
+      var transport = new lib.PDFDataRangeTransport(len, null);
+      transport.requestDataRange = function (begin, end) {
+        fetch(url, { headers: { Range: 'bytes=' + begin + '-' + (end - 1) } })
+          .then(function (res) {
+            if (!res.ok) throw new Error('http ' + res.status);
+            return res.arrayBuffer();
+          })
+          .then(function (buf) { transport.onDataRange(begin, new Uint8Array(buf)); })
+          .catch(function (e) { console.error('[Obtiko] range fetch', e); });
+      };
+      return lib.getDocument(Object.assign({ range: transport, length: len }, opts || {}));
+    }).catch(function () { return plain(); });
+  };
+
+  /* ---------------------------------------------------------
      9. التهيئة العامة
      --------------------------------------------------------- */
   function init() {

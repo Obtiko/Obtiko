@@ -388,9 +388,16 @@ function initPdf() {
   var tok = S.token;
   showMsg('<div class="bac-rd-spin"></div>جارٍ تحميل الملف…');
   loadPdfJs().then(function (lib) {
-    S.loadTask = lib.getDocument({ url: abs(S.o.src), rangeChunkSize: 262144 });
-    return S.loadTask.promise;
+    var openP = typeof window.bacOpenPdf === 'function'
+      ? window.bacOpenPdf(abs(S.o.src), { rangeChunkSize: 262144 })
+      : Promise.resolve(lib.getDocument({ url: abs(S.o.src), rangeChunkSize: 262144 }));
+    return openP.then(function (t) {
+      if (!S || S.token !== tok) { try { t.destroy(); } catch (e) {} return null; }
+      S.loadTask = t;
+      return t.promise;
+    });
   }).then(function (doc) {
+    if (!doc) return;
     if (!S || S.token !== tok) { try { doc.destroy(); } catch (e) {} return; }
     S.doc = doc;
     return doc.getPage(1).then(function (pg) {
