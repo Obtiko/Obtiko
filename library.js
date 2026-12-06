@@ -43,12 +43,21 @@ function baseName(path) {
     try { return decodeURIComponent(parts[parts.length - 1]); } catch (e) { return parts[parts.length - 1]; }
 }
 
+function coverSlug(pdf) {
+    var s = baseName(pdf).replace(/\.[^.]+$/, "")
+        .replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
+    return s || "cover";
+}
+
 books.forEach(function (b, i) {
     b._id = "book-" + i;
     if (LIBRARY_SUBJECTS.indexOf(b.subject) === -1) b.subject = "مواد أخرى";
     if (!b.coverPage || b.coverPage < 1) b.coverPage = 1;
     /* ربط الغلاف الجاهز تلقائيًا دون تعديل كل كتاب يدويًا (coverImage الصريح له الأولوية) */
-    if (!b.coverImage && COVER_MAP[baseName(b.pdf)]) b.coverImage = COVER_MAP[baseName(b.pdf)];
+    if (!b.coverImage) {
+        b.coverImage = COVER_MAP[baseName(b.pdf)] ||
+            ((typeof FILES_BASE !== "undefined" ? FILES_BASE : "") + "covers/" + coverSlug(b.pdf) + ".jpg");
+    }
 });
 
 var state = { query: "", subject: "الكل", sort: "newest" };
@@ -207,7 +216,7 @@ function makeCoverImg(src, title) {
     im.alt = title;
     im.width = 360;            /* أبعاد ثابتة تمنع قفزات التخطيط (النسبة 3/4) */
     im.height = 480;
-    im.loading = "lazy";
+    im.loading = "eager";
     im.decoding = "async";
     im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s ease";
     im.src = src;
