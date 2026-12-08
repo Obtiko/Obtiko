@@ -612,35 +612,38 @@
 
   /* صفحات الدروس (L_*): فتح القارئ مباشرة عند الدخول، وعند إغلاقه نعود لصفحة الشعبة. */
   function initLessonAutoReader() {
-    var root = document.documentElement;
-    if (!root.classList.contains('bac-auto-reader')) return;
-    function reveal() { root.classList.remove('bac-auto-reader'); }
+  var root = document.documentElement;
+  if (!root.classList.contains('bac-auto-reader')) return;
+  function reveal() { root.classList.remove('bac-auto-reader'); }
 
-    if (window.__bacAutoReaderStarted) return;
-    window.__bacAutoReaderStarted = true;
-    var tries = 0;
-    (function attempt() {
-      /* 1) صفحات الصور (الحالة المعتادة) */
-      var p = openLessonReader(0, true);
+  if (window.__bacAutoReaderStarted) return;
+  window.__bacAutoReaderStarted = true;
+  var tries = 0;
+  (function attempt() {
+    /* 1) صفحات الصور */
+    var p = openLessonReader(0, true);
 
-      /* 2) صفحات تعتمد ملف PDF بدل الصور */
-      if (!p) {
-        var pdfEl = qs('.lessons iframe[src$=".pdf"], .lessons a[href$=".pdf"]');
-        var src = pdfEl && (pdfEl.getAttribute('src') || pdfEl.getAttribute('href'));
-        if (src) {
-          var title = lessonReaderTitle();
-          p = window.bacOpenReader({
-            type: 'pdf', src: src, title: title, fileName: title + '.pdf',
-            history: false, onClose: window.bacReturnToSource
-          });
-        }
+    /* 2) صفحات PDF */
+    if (!p) {
+      var pdfEl = qs('.lessons iframe[src$=".pdf"], .lessons a[href$=".pdf"]');
+      var src = pdfEl && (pdfEl.getAttribute('src') || pdfEl.getAttribute('href'));
+      if (src) {
+        var title = lessonReaderTitle();
+        p = window.bacOpenReader({
+          type: 'pdf', src: src, title: title, fileName: title + '.pdf',
+          history: false, onClose: window.bacReturnToSource
+        });
       }
+    }
 
-      if (p) { p.then(function (ok) { if (ok === false) reveal(); else removeLegacyLessonUI(); }, reveal); return; }
+    if (p) {
+      p.then(function (ok) { if (ok === false) reveal(); else removeLegacyLessonUI(); }, reveal);
+      return;
+    }
 
-      /* 3) المحتوى لم يظهر بعد: أعد المحاولة حتى 3 ثوانٍ ثم اكشف الصفحة */
-      if (++tries < 100) { setTimeout(attempt, 50); return; }
-      reveal();
+    /* 3) المحتوى لم يظهر بعد: ننتظر حتى 20 ثانية بدل 3 */
+    if (++tries < 400) { setTimeout(attempt, 50); return; }
+    reveal(); /* حل أخير فقط حتى لا تبقى الصفحة فارغة */
     })();
   }
 
@@ -710,6 +713,7 @@
   }
 
   function enhanceLessonImages() {
+    if (/\/L_[^\/]*\.html$/.test(location.pathname)) return;
     qsa('.lesson > img').forEach(function (img) {
       if (img.closest('.bac-img-frame')) return;
 
@@ -763,6 +767,7 @@
      6ب. شريط التحكم بحجم صور الدروس
      --------------------------------------------------------- */
   function initLessonZoomControl() {
+    if (/\/L_[^\/]*\.html$/.test(location.pathname)) return;
     var lessonsEl = document.querySelector('.lessons');
     if (!lessonsEl || document.getElementById('bacLessonZoomBar')) return;
     /* الصفحات التي تفتح القارئ مباشرة (التمارين I_ والفقرات P_) لا تحتوي صور دروس
