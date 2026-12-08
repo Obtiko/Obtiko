@@ -122,7 +122,7 @@ function build() {
   }).join('');
 
   panel.innerHTML =
-    '<div class="ns-head"><div class="ns-ttl">أصوات طبيعية</div>' +
+    '<div class="ns-head"><div class="ns-ttl"> أصوات طبيعية للتركيز</div>' +
       '<button type="button" class="ns-x" data-a="close" aria-label="إغلاق" title="إغلاق (Esc)">' + IC.x + '</button></div>' +
     '<div class="ns-list">' + cards + '</div>' +
     '<div class="ns-foot"><span class="ns-vol">' + IC.vol + '</span>' +
@@ -156,7 +156,10 @@ function build() {
     if (open && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
   }, true);
   window.addEventListener('resize', function () { if (open) place(); });
-  window.addEventListener('bac-reader-change', function () { if (open) place(); });
+  window.addEventListener('bac-reader-change', function () {
+    if (!open) return;
+    if (document.querySelector('.bac-rd.open')) place(); else close();
+  });
 }
 
 function place() {
@@ -317,5 +320,5 @@ function resume() {
  setInterval(saveState, 1000);
  window.addEventListener('pagehide', saveState);
 
- window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll, resume: resume };
+ window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll };
 })();

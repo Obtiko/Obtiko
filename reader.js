@@ -234,7 +234,7 @@ function build() {
         '</div>' +
       '<div class="bac-rd-end">' +
         '<div class="bac-rd-grp" role="group" aria-label="أدوات الدراسة">' +
-          '<button type="button" class="bac-rd-btn" data-a="nature" id="bacRdNature" aria-label="أصوات طبيعية" title="أصوات طبيعية">' + IC.nature + '</button>' +
+          '<button type="button" class="bac-rd-btn"data-a="nature" id="bacRdNature" aria-label="أصوات طبيعية للتركيز" title="أصوات طبيعية للتركيز">' + IC.nature + '</button>' +
           '<button type="button" class="bac-rd-btn" data-a="timer" id="bacRdTimer" aria-label="مؤقت الدراسة" title="مؤقت الدراسة">' + IC.timer + '<span class="bac-rd-bdg" id="bacRdTimerBdg"></span></button>' +
           '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" style="display:none">' + IC.save + '<span class="bac-rd-lb" id="bacRdSaveTxt">حفظ</span></button>' +
           '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" aria-label="ملء الشاشة" title="ملء الشاشة">' + IC.fs + '</button>' +
@@ -344,9 +344,8 @@ function syncExt() {
     el.Timer.classList.toggle('on', wOpen || tb.classList.contains('active'));
     el.TimerBdg.textContent = tb.classList.contains('active') && bd ? bd.textContent : '';
   }
-  var nb = document.getElementById('bacNatureBtn');
-  el.Nature.style.display = nb ? '' : 'none';
-  if (nb) el.Nature.classList.toggle('on', nb.classList.contains('playing'));
+    el.Nature.style.display = '';
+    el.Nature.classList.toggle('on', !!(window.BacNatureSounds && window.BacNatureSounds.isPlaying && window.BacNatureSounds.isPlaying()));
 }
 
 function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
@@ -385,7 +384,7 @@ function act(a) {
     case 'dl': download(); break;
     case 'fs': toggleFs(); break;
     case 'save': saveToggle(); break;
-    case 'nature': var nb = document.getElementById('bacNatureBtn'); if (nb) nb.click(); setTimeout(syncExt, 60); break;
+    case 'nature': if (window.bacToggleNature) window.bacToggleNature(); setTimeout(syncExt, 60); break;
     case 'timer': var tb = document.getElementById('bacTimerBtn'); if (tb) tb.click(); setTimeout(syncExt, 60); break;
   }
 }

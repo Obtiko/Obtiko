@@ -2768,21 +2768,6 @@ window.addEventListener('bac-reader-change', function () {
       topBar.appendChild(bell);
     }
 
-    /* زر «أصوات الطبيعة»: مباشرة بعد «النشاطات» (الأصوات ستُضاف لاحقًا) */
-    if (!document.getElementById('bacNatureBtn')) {
-      var nb = document.createElement('button');
-      nb.type = 'button'; nb.id = 'bacNatureBtn'; nb.className = 'bac-nature-btn';
-      nb.setAttribute('aria-label', 'أصوات طبيعية'); nb.title = 'أصوات طبيعية';
-      nb.innerHTML = BAC_SVG.nature + '<span class="bac-btn-label">أصوات طبيعية</span>';
-      nb.addEventListener('click', function () {
-      loadScriptTag(siblingUrl('nature-sounds.js')).then(function () {
-     window.BacNatureSounds.toggle();
-     }).catch(function () { showToast('تعذّر تحميل قسم الأصوات الطبيعية', 'err'); });
-     });
-      var bellEl = document.getElementById('bacNotifBtn');
-      if (bellEl && bellEl.parentNode === topBar) bellEl.insertAdjacentElement('afterend', nb);
-      else topBar.appendChild(nb);
-    }
 
     var saveCtx = !!qs('.lessons') || (!!qs('.subjects') && !!qs('.topic-card'));
     if (!ownFb && saveCtx) {
@@ -2859,6 +2844,11 @@ window.addEventListener('bac-reader-change', function () {
       };
       return lib.getDocument(Object.assign({ range: transport, length: len }, opts || {}));
     }).catch(function () { return plain(); });
+  };
+    window.bacToggleNature = function () {
+    return loadScriptTag(siblingUrl('nature-sounds.js')).then(function () {
+      window.BacNatureSounds.toggle();
+    }).catch(function () { showToast('تعذّر تحميل الأصوات الطبيعية', 'err'); });
   };
   function initNatureResume() {
     var has = null;
