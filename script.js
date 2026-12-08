@@ -2774,7 +2774,11 @@ window.addEventListener('bac-reader-change', function () {
       nb.type = 'button'; nb.id = 'bacNatureBtn'; nb.className = 'bac-nature-btn';
       nb.setAttribute('aria-label', 'أصوات طبيعية'); nb.title = 'أصوات طبيعية';
       nb.innerHTML = BAC_SVG.nature + '<span class="bac-btn-label">أصوات طبيعية</span>';
-      nb.addEventListener('click', function () { showToast('قسم «أصوات طبيعية» قادم قريبًا 🌧️'); });
+      nb.addEventListener('click', function () {
+      loadScriptTag(siblingUrl('nature-sounds.js')).then(function () {
+     window.BacNatureSounds.toggle();
+     }).catch(function () { showToast('تعذّر تحميل قسم الأصوات الطبيعية', 'err'); });
+     });
       var bellEl = document.getElementById('bacNotifBtn');
       if (bellEl && bellEl.parentNode === topBar) bellEl.insertAdjacentElement('afterend', nb);
       else topBar.appendChild(nb);
