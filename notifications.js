@@ -201,6 +201,43 @@ function init(ctx) {
     window.location.href = target;
   }
 
+  /* ═══════════ الإشعارات المؤجلة: تظهر بعد مدة من خروج المستخدم من الصفحة المحفوظة ═══════════ */
+  var PENDING_KEY = 'obtiko_sl_pending';
+  var DELAY_MS = 30 * 60 * 1000; /* ← غيّر الرقم 30 (دقائق) لتغيير المدة */
+  function loadPending() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function savePending(m) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function curPath() { return location.pathname.replace(/\/+$/, '') || '/'; }
+
+  function checkPending() {
+    var m = loadPending(), changed = false, now = Date.now();
+    Object.keys(m).forEach(function (nid) {
+      var e = m[nid];
+      if (e.leftAt == null && e.path !== curPath()) { e.leftAt = now; changed = true; }
+      if (e.leftAt != null && now - e.leftAt >= DELAY_MS) {
+        delete m[nid]; changed = true;
+        ctx.db.collection('notifications').doc(nid).update({ read: false }).then(function () {
+          showStudyBanner({ body: e.body }, function () {
+            openNotification({ id: nid, read: false, link: e.link, newTab: e.newTab });
+          });
+        }).catch(function () {});
+      }
+    });
+    if (changed) savePending(m);
+  }
+  window.addEventListener('pagehide', function () {
+    var m = loadPending(), c = false;
+    Object.keys(m).forEach(function (k) {
+      if (m[k].leftAt == null && m[k].path === curPath()) { m[k].leftAt = Date.now(); c = true; }
+    });
+    if (c) savePending(m);
+  });
+  checkPending();
+  setInterval(checkPending, 20000);
+
   /* مصدران للسجل: مجموعة notifications (الحقيقية) + مجموعة savedLessons
      (عناصر الدراسة لاحقًا). السبب: كتابة إشعار الحفظ في notifications قد تُرفض
      من Security Rules فتُبتلع بصمت، بينما الحفظ نفسه في savedLessons ينجح؛

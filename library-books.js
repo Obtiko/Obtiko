@@ -9,6 +9,9 @@
 
 var FILES_BASE = "https://obtiko.github.io/obtiko-files/";
 
+/* امتداد صور الأغلفة داخل covers/ (غيّره إلى png أو webp إن لزم) */
+var COVER_EXT = "jpg";
+
 var LIBRARY_BOOKS = [
 
     {

@@ -49,15 +49,44 @@ function coverSlug(pdf) {
     return s || "cover";
 }
 
+/* ---- مسارات الأغلفة: الصورة بنفس اسم ملف الـPDF داخل covers/ ----
+   يُجرَّب أولًا المسار الذي نجح سابقًا (محفوظ في المتصفح) فيظهر الغلاف من أول طلب،
+   ثم الامتدادات المحتملة بالترتيب: jpg ثم png ثم webp ثم jpeg. */
+var COVER_EXTS = ["jpg", "png", "webp", "jpeg"];
+if (typeof COVER_EXT !== "undefined" && COVER_EXT) {
+    var mainExt = String(COVER_EXT).toLowerCase();
+    COVER_EXTS = [mainExt].concat(COVER_EXTS.filter(function (e) { return e !== mainExt; }));
+}
+var COVER_URL_KEY = "obtiko_cover_url_v2";
+var coverUrlMemo = {};
+try { coverUrlMemo = JSON.parse(localStorage.getItem(COVER_URL_KEY)) || {}; } catch (e) { coverUrlMemo = {}; }
+
+function rememberCoverUrl(book, url) {
+    if (coverUrlMemo[book.pdf] === url) return;
+    coverUrlMemo[book.pdf] = url;
+    try { localStorage.setItem(COVER_URL_KEY, JSON.stringify(coverUrlMemo)); } catch (e) {}
+}
+
+function buildCoverCandidates(b) {
+    var base = (typeof FILES_BASE !== "undefined" ? FILES_BASE : "") + "covers/";
+    var stem = baseName(b.pdf).replace(/\.[^.]+$/, "");
+    var list = [];
+    function add(u) { if (u && list.indexOf(u) === -1) list.push(u); }
+    add(coverUrlMemo[b.pdf]);
+    add(b.coverImage);
+    add(COVER_MAP[baseName(b.pdf)]);
+    COVER_EXTS.forEach(function (ext) { add(base + encodeURIComponent(stem) + "." + ext); });
+    add(base + coverSlug(b.pdf) + "." + COVER_EXTS[0]);
+    return list;
+}
+
 books.forEach(function (b, i) {
     b._id = "book-" + i;
     if (LIBRARY_SUBJECTS.indexOf(b.subject) === -1) b.subject = "مواد أخرى";
     if (!b.coverPage || b.coverPage < 1) b.coverPage = 1;
     /* ربط الغلاف الجاهز تلقائيًا دون تعديل كل كتاب يدويًا (coverImage الصريح له الأولوية) */
-    if (!b.coverImage) {
-        b.coverImage = COVER_MAP[baseName(b.pdf)] ||
-            ((typeof FILES_BASE !== "undefined" ? FILES_BASE : "") + "covers/" + coverSlug(b.pdf) + ".jpg");
-    }
+    b._covers = buildCoverCandidates(b);
+    b.coverImage = b._covers[0];
 });
 
 var state = { query: "", subject: "الكل", sort: "newest" };
@@ -141,7 +170,7 @@ function getVisibleBooks() {
    --------------------------------------------------------- */
 var SKELETON_HTML = '<div class="book-cover-skeleton"></div><span class="book-cover-icon">📕</span>';
 
-function buildCard(book) {
+function buildCard(book, eager) {
     var card = document.createElement("div");
     card.className = "book-card";
     card.dataset.id = book._id;
@@ -202,7 +231,7 @@ function buildCard(book) {
     /* غلاف جاهز: يُعرض فورًا في الحال دون انتظار IntersectionObserver ولا pdf.js.
        التحميل الكسول يتولاه المتصفح نفسه عبر loading="lazy". */
     if (book.coverImage) {
-        attachReadyCover(card, coverWrap, book);
+        attachReadyCover(card, coverWrap, book, 0, eager);
     }
 
     return card;
@@ -211,32 +240,37 @@ function buildCard(book) {
 /* ---------------------------------------------------------
    6. الأغلفة الجاهزة (بلا pdf.js)
    --------------------------------------------------------- */
-function makeCoverImg(src, title) {
+function makeCoverImg(src, title, eager) {
     var im = new Image();
     im.alt = title;
     im.width = 360;            /* أبعاد ثابتة تمنع قفزات التخطيط (النسبة 3/4) */
     im.height = 480;
-    im.loading = "eager";
+    im.loading = eager ? "eager" : "lazy";   /* الأولى فورًا، والباقي عند الاقتراب منها */
     im.decoding = "async";
-    im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s ease";
+    if (eager && "fetchPriority" in im) im.fetchPriority = "high";
+    im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s ease";
     im.src = src;
     return im;
 }
 
-function attachReadyCover(card, coverWrap, book) {
+function attachReadyCover(card, coverWrap, book, idx, eager) {
+    var list = book._covers && book._covers.length ? book._covers : [book.coverImage];
+    var i = idx || 0;
     coverWrap.dataset.loaded = "1";
-    var im = makeCoverImg(book.coverImage, book.title);
+    var im = makeCoverImg(list[i], book.title, eager);
     im.onload = function () {
         var sk = coverWrap.querySelector(".book-cover-skeleton");
         var ic = coverWrap.querySelector(".book-cover-icon");
         if (sk) sk.remove();
         if (ic) ic.remove();
         im.style.opacity = "1";
+        rememberCoverUrl(book, list[i]);
     };
     im.onerror = function () {
-        /* الصورة الجاهزة غير موجودة: نرجع للحل الأخير (pdf.js) بدل ترك بطاقة فارغة */
-        console.error('[Obtiko][مكتبة] تعذّر تحميل صورة الغلاف: ' + book.coverImage);
         if (im.parentNode) im.parentNode.removeChild(im);
+        /* جرّب المسار التالي (امتداد آخر) قبل اللجوء إلى pdf.js */
+        if (i + 1 < list.length) { attachReadyCover(card, coverWrap, book, i + 1, eager); return; }
+        console.error('[Obtiko][مكتبة] لم يُعثر على غلاف للكتاب: ' + book.title);
         coverWrap.dataset.loaded = "0";
         book._coverImageFailed = true;
         if (previewObserver) previewObserver.observe(card);
@@ -269,7 +303,7 @@ function renderGrid() {
     if (emptyState) emptyState.style.display = "none";
 
     var frag = document.createDocumentFragment();
-    list.forEach(function (book) { frag.appendChild(buildCard(book)); });
+    list.forEach(function (book, i) { frag.appendChild(buildCard(book, i < 8)); });
     grid.appendChild(frag);
 
     initPreviewObserver();
@@ -652,18 +686,35 @@ function closeReader() {
 /* ---------------------------------------------------------
    10. الإقلاع: ربط البحث والفرز والتصفية
    --------------------------------------------------------- */
+function preloadFirstCovers() {
+    getVisibleBooks().slice(0, 8).forEach(function (b) {
+        var url = b._covers && b._covers[0];
+        if (!url) return;
+        var l = document.createElement("link");
+        l.rel = "preload";
+        l.as = "image";
+        l.href = url;
+        document.head.appendChild(l);
+    });
+}
+
 function init() {
     if (isFileProtocol()) {
         console.warn('[Obtiko][مكتبة] ' + FILE_PROTOCOL_HINT);
     }
 
+    preloadFirstCovers();
     renderChips();
     renderGrid();
 
     var searchInput = document.getElementById("librarySearch");
+    var searchTimer;
     on(searchInput, "input", function () {
-        state.query = searchInput.value;
-        renderGrid();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+            state.query = searchInput.value;
+            renderGrid();
+        }, 150);
     });
 
     var sortSelect = document.getElementById("librarySort");

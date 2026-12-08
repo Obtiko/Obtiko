@@ -1,17 +1,19 @@
 /* ============================================================
-   Obtiko — reader.js
+   Obtiko — reader.js  (تصميم جديد: شريط علوي واحد)
    قارئ موحّد لملفات PDF والصور التعليمية. يُحمَّل عند الحاجة فقط عبر
    window.bacOpenReader(...) المعرّفة في script.js، ويُنشئ واجهته بنفسه
    (CSS مضمّن، يعتمد على متغيرات style.css فيتبع الوضع الداكن/الفاتح).
+
+   الشريط العلوي الواحد (من اليمين لليسار):
+   [إغلاق] [العنوان] … [▲ رقم الصفحة ▼] [− تكبير/ملاءمة +] [أصوات طبيعية] [مؤقت] [حفظ] [ملء الشاشة] [تنزيل]
+   + خط تقدّم القراءة أسفل الشريط.
 
    الاستعمال:
      BacReader.open({ type:'pdf',    src:'path.pdf', title:'…', fileName:'…pdf' })
      BacReader.open({ type:'images', sources:[{src:'a.jpg'},…], start:0, title:'…', fileName:'…pdf' })
 
-   - PDF: يُرسم عبر pdf.js (cdnjs، نفس النسخة المستعملة في المكتبة) صفحةً صفحة
-     عند الاقتراب منها فقط، وتُفرَّغ الصفحات البعيدة لتوفير الذاكرة. 
-   - الصور: تُعرض كصفحات متتابعة بنفس ترتيبها، مع تنزيلها مجتمعة في ملف PDF
-     (يُبنى داخل المتصفح دون أي مكتبة).
+   لم يتغيّر أي منطق: الترجمة والآلة الحاسبة (زرّان عائمان مستقلان يستمعان
+   لحدث bac-reader-change) وبقية خصائص القارئ تعمل كما كانت.
    ============================================================ */
 (function () {
 'use strict';
@@ -22,34 +24,78 @@ var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.w
 var MIN_Z = 0.4, MAX_Z = 4, MAX_BASE = 1000;
 
 var histPushed = false;
-var root = null, el = {}, S = null, seq = 0, pdfLoading = null, prevOverflow = '';
+var root = null, el = {}, S = null, seq = 0, pdfLoading = null, prevOverflow = '', extTimer = 0;
+
+/* ---------------------------------------------------------
+   الأيقونات
+   --------------------------------------------------------- */
+function ico(d) {
+  return '<svg class="bac-rd-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + d + '</svg>';
+}
+var IC = {
+  x: ico('<path d="M18 6L6 18M6 6l12 12"/>'),
+  up: ico('<path d="M18 15l-6-6-6 6"/>'),
+  down: ico('<path d="M6 9l6 6 6-6"/>'),
+  plus: ico('<path d="M12 5v14M5 12h14"/>'),
+  minus: ico('<path d="M5 12h14"/>'),
+  nature: ico('<path d="M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1v-7h3zM3 19a2 2 0 0 0 2 2h1v-7H3z"/>'),
+  timer: ico('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/>'),
+  save: ico('<path d="M6 3h12v18l-6-4.5L6 21z"/>'),
+  fs: ico('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+  dl: ico('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>')
+};
 
 /* ---------------------------------------------------------
    الأنماط
    --------------------------------------------------------- */
 var CSS =
 '.bac-rd{position:fixed;inset:0;z-index:10500;display:none;flex-direction:column;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;direction:rtl}' +
-'.bac-rd.open{display:flex}' +
+'.bac-rd.open{display:flex;animation:bacRdIn .28s cubic-bezier(.22,.61,.36,1) both}' +
+'@keyframes bacRdIn{from{opacity:0}to{opacity:1}}' +
 '.bac-rd *{box-sizing:border-box}' +
-'.bac-rd-head{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:var(--header-bg);border-bottom:1px solid var(--border);flex-shrink:0}' +
-'.bac-rd.focus .bac-rd-head{display:none}' +
-'.bac-rd-title{flex:1;min-width:0;font-size:14px;font-weight:bold;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-'.bac-rd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;padding:8px 10px;background:var(--card-bg);border-bottom:1px solid var(--empty-border);flex-shrink:0}' +
-'.bac-rd-grp{display:flex;align-items:center;gap:6px;padding:3px;border:1px solid var(--empty-border);border-radius:12px;background:var(--bg)}' +
-'.bac-rd-btn{min-width:36px;height:36px;padding:0 10px;border-radius:9px;border:1.5px solid var(--accent);background:var(--bg);color:var(--accent);font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;transition:background-color .2s ease}' +
+
+/* الشريط الواحد */
+'.bac-rd-bar{position:relative;z-index:5;flex-shrink:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:9px 14px;padding-top:max(9px,env(safe-area-inset-top));' +
+  'background:var(--bac-glass,none),var(--header-bg);background-color:var(--header-bg);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);' +
+  'border-bottom:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.3)}' +
+'.bac-rd-bar::after{content:"";position:absolute;left:6%;right:6%;bottom:-1px;height:1px;pointer-events:none;opacity:.8;' +
+  'background:linear-gradient(90deg,transparent,var(--blue,var(--accent)),var(--accent),var(--orange,var(--accent)),transparent)}' +
+'.bac-rd-prog{position:absolute;right:0;bottom:-1px;height:2px;width:0;z-index:2;background:var(--accent);box-shadow:0 0 10px var(--accent-glow);transition:width .12s linear;pointer-events:none}' +
+'.bac-rd-id{display:flex;align-items:center;gap:12px;min-width:0}' +
+'.bac-rd-title{flex:1;min-width:0;font-size:15px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.2px}' +
+'.bac-rd.focus .bac-rd-title{visibility:hidden}' +
+'.bac-rd-mid{display:flex;align-items:center;justify-content:center;gap:10px}' +
+'.bac-rd-end{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}' +
+'.bac-rd-grp{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--empty-border);border-radius:14px;background:var(--bg)}' +
+
+/* الأزرار */
+'.bac-rd-ic{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+'.bac-rd-btn{position:relative;min-width:38px;height:38px;padding:0 10px;border-radius:11px;border:1.5px solid var(--accent);background:var(--bg);color:var(--accent);font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;' +
+  'transition:background-color .2s ease,color .2s ease,border-color .2s ease,transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease}' +
 '.bac-rd-btn:hover{background:var(--accent-glow)}' +
+'.bac-rd-btn:active{transform:scale(.92);transition-duration:.1s}' +
 '.bac-rd-btn:focus-visible,.bac-rd-in:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
-'.bac-rd-btn.on{background:var(--accent);color:#000}' +
 '.bac-rd-btn:disabled{opacity:.5;cursor:default}' +
-'.bac-rd-x{border-color:var(--danger);color:var(--danger)}' +
+'.bac-rd-grp .bac-rd-btn{border-color:transparent;background:transparent;color:var(--text)}' +
+'.bac-rd-grp .bac-rd-btn:hover{background:var(--accent-glow);color:var(--accent)}' +
+'.bac-rd-grp .bac-rd-btn.on{background:var(--accent);color:#000;box-shadow:0 0 14px var(--accent-glow)}' +
+'.bac-rd-x{border-color:var(--danger);color:var(--danger);flex-shrink:0}' +
 '.bac-rd-x:hover{background:var(--danger-bg)}' +
-'.bac-rd-zv{min-width:60px;direction:ltr}' +
-'.bac-rd-in{width:56px;height:36px;border-radius:9px;border:1.5px solid var(--empty-border);background:var(--bg);color:var(--text);text-align:center;font-family:inherit;font-size:14px;direction:ltr}' +
-'.bac-rd-of{color:var(--text-secondary);font-size:13px;direction:ltr;white-space:nowrap}' +
+'.bac-rd-dl{border-color:var(--accent);background:var(--accent);color:#000;padding:0 14px;box-shadow:0 4px 16px var(--accent-glow)}' +
+'.bac-rd-dl:hover{background:var(--accent);box-shadow:0 6px 22px var(--accent-glow);transform:translateY(-2px)}' +
+'.bac-rd-lb{display:none}' +
+'.bac-rd-zv{min-width:58px;direction:ltr;font-variant-numeric:tabular-nums;font-size:13px}' +
+'.bac-rd-bdg{direction:ltr;font-size:11.5px;font-variant-numeric:tabular-nums}' +
+'.bac-rd-bdg:empty{display:none}' +
+'.bac-rd-in{width:48px;height:34px;border-radius:9px;border:1.5px solid var(--empty-border);background:var(--card-bg);color:var(--text);text-align:center;font-family:inherit;font-size:14px;font-weight:bold;direction:ltr;transition:border-color .2s ease}' +
+'.bac-rd-in:focus{border-color:var(--accent);outline:none}' +
+'.bac-rd-of{color:var(--text-secondary);font-size:13px;direction:ltr;white-space:nowrap;padding:0 4px 0 2px;font-variant-numeric:tabular-nums}' +
+
+/* المحتوى */
 '.bac-rd-body{position:relative;flex:1;min-height:0}' +
-'.bac-rd-scroll{position:absolute;inset:0;overflow:auto;direction:ltr;background:var(--track-bg);padding:14px 12px 48px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;outline:none}' +
-'.bac-rd-pages{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;min-width:100%}' +
-'.bac-rd-page{position:relative;flex-shrink:0;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.3);overflow:hidden}' +
+'.bac-rd-scroll{position:absolute;inset:0;overflow:auto;direction:ltr;background:var(--track-bg);padding:18px 12px 52px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;outline:none;scroll-behavior:auto}' +
+'.bac-rd-pages{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%}' +
+'.bac-rd-page{position:relative;flex-shrink:0;background:#fff;border-radius:4px;box-shadow:0 6px 22px rgba(0,0,0,.38);overflow:hidden}' +
 '.bac-rd-page.ld{background:var(--card-bg)}' +
 '.bac-rd-page.er{display:flex;align-items:center;justify-content:center;color:var(--danger);background:var(--danger-bg);font-size:13px;direction:rtl}' +
 '.bac-rd-page canvas,.bac-rd-page img{display:block;width:100%;height:100%}' +
@@ -58,25 +104,43 @@ var CSS =
 '.bac-rd-msg.show{display:flex}' +
 '.bac-rd-msg a,.bac-rd-msg button{pointer-events:auto}' +
 '.bac-rd-msg.err{color:var(--danger)}' +
-'.bac-rd-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--empty-border);border-top-color:var(--accent);animation:bacRdSpin .8s linear infinite}' +
+'.bac-rd-spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--empty-border);border-top-color:var(--accent);animation:bacRdSpin .8s linear infinite}' +
 '@keyframes bacRdSpin{to{transform:rotate(360deg)}}' +
-'.bac-rd-toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;padding:9px 18px;border-radius:12px;background:var(--card-bg);border:2px solid var(--accent);color:var(--accent);font-size:13px;font-weight:bold;display:none;text-align:center;z-index:3}' +
+'.bac-rd-toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;padding:10px 20px;border-radius:14px;background:var(--card-bg);border:2px solid var(--accent);color:var(--accent);font-size:13px;font-weight:bold;display:none;text-align:center;z-index:3;box-shadow:0 10px 30px rgba(0,0,0,.4)}' +
 '.bac-rd-toast.show{display:block}' +
 '.bac-rd-toast.err{border-color:var(--danger);color:var(--danger)}' +
+
+/* عناصر خارجية يجب أن تظهر فوق القارئ (المؤقت، التنبيهات، لافتات الأسئلة) */
+'.bac-timer-widget{z-index:10650!important}' +
+'#bacToastHost{z-index:10700!important}' +
 '.bac-phq{z-index:10700!important}' +
-'@media (max-width:640px){' +
-  '.bac-rd-bar{gap:8px;padding:8px 6px}' +
-  '.bac-rd-grp{gap:5px;padding:3px}' +
-  '.bac-rd-btn{min-width:36px;height:36px;padding:0 8px}' +
-  '.bac-rd-in{height:36px;width:46px}' +
-  '.bac-rd-zv{min-width:50px}' +
-  '.bac-rd-sm{display:none}' +
-  '.bac-rd-scroll{padding:8px 6px 40px}' +
+
+/* الشاشات الكبيرة: إظهار نصوص الأزرار */
+'@media (min-width:1180px){.bac-rd-lb{display:inline}}' +
+
+/* الشاشات المتوسطة: صف للعنوان والأدوات، وصف ثانٍ للتنقل والتكبير */
+'@media (max-width:1040px){' +
+  '.bac-rd-bar{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}' +
+  '.bac-rd-mid{grid-column:1/-1;grid-row:2}' +
 '}' +
-'@media (prefers-reduced-motion:reduce){.bac-rd-spin{animation-duration:2s}}';
+/* الهاتف: ثلاثة صفوف داخل الشريط نفسه */
+'@media (max-width:760px){' +
+  '.bac-rd-bar{grid-template-columns:minmax(0,1fr);gap:7px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}' +
+  '.bac-rd-mid{grid-column:auto;grid-row:auto;justify-content:space-between;gap:6px}' +
+  '.bac-rd-end{justify-content:space-between;gap:6px}' +
+  '.bac-rd-title{font-size:14px}' +
+  '.bac-rd-btn{min-width:36px;height:36px;padding:0 7px}' +
+  '.bac-rd-dl{padding:0 12px}' +
+  '.bac-rd-in{width:40px;height:32px}' +
+  '.bac-rd-zv{min-width:48px;font-size:12px}' +
+  '.bac-rd-scroll{padding:10px 6px 44px}' +
+'}' +
+'@media (max-width:400px){.bac-rd-grp .bac-rd-btn{min-width:32px;padding:0 5px}.bac-rd-zv{min-width:42px}}' +
+'@media (prefers-reduced-motion:reduce){.bac-rd.open{animation:none}.bac-rd-spin{animation-duration:2s}.bac-rd-btn,.bac-rd-prog{transition:none}}';
 
 function injectCss() {
-  if (document.getElementById('bacRdStyles')) return;
+  var old = document.getElementById('bacRdStyles');
+  if (old) { old.textContent = CSS; return; }
   var st = document.createElement('style');
   st.id = 'bacRdStyles';
   st.textContent = CSS;
@@ -150,29 +214,34 @@ function build() {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-hidden', 'true');
   root.innerHTML =
-    '<div class="bac-rd-head"><div class="bac-rd-title" id="bacRdTitle"></div>' +
-      '<button type="button" class="bac-rd-btn bac-rd-x" data-a="close" aria-label="إغلاق القارئ" title="إغلاق (Esc)">✕</button></div>' +
-    '<div class="bac-rd-bar">' +
-      '<div class="bac-rd-grp">' +
-        '<button type="button" class="bac-rd-btn" data-a="prev" aria-label="الصفحة السابقة" title="الصفحة السابقة">▲</button>' +
-        '<input type="text" inputmode="numeric" class="bac-rd-in" id="bacRdPage" aria-label="رقم الصفحة" value="1">' +
-        '<span class="bac-rd-of">/ <span id="bacRdTotal">–</span></span>' +
-        '<button type="button" class="bac-rd-btn" data-a="next" aria-label="الصفحة التالية" title="الصفحة التالية">▼</button>' +
+    '<div class="bac-rd-bar" id="bacRdBar">' +
+      '<div class="bac-rd-id">' +
+        '<button type="button" class="bac-rd-btn bac-rd-x" data-a="close" aria-label="إغلاق القارئ" title="إغلاق (Esc)">' + IC.x + '</button>' +
+        '<div class="bac-rd-title" id="bacRdTitle"></div>' +
       '</div>' +
-      '<div class="bac-rd-grp">' +
-        '<button type="button" class="bac-rd-btn" data-a="zout" aria-label="تصغير" title="تصغير (-)">−</button>' +
-        '<button type="button" class="bac-rd-btn bac-rd-zv" data-a="zreset" id="bacRdZoom" title="إعادة الحجم الافتراضي">100%</button>' +
-        '<button type="button" class="bac-rd-btn" data-a="zin" aria-label="تكبير" title="تكبير (+)">+</button>' +
+      '<div class="bac-rd-mid">' +
+        '<div class="bac-rd-grp" role="group" aria-label="التنقل بين الصفحات">' +
+          '<button type="button" class="bac-rd-btn" data-a="prev" aria-label="الصفحة السابقة" title="الصفحة السابقة">' + IC.up + '</button>' +
+          '<input type="text" inputmode="numeric" class="bac-rd-in" id="bacRdPage" aria-label="رقم الصفحة" value="1">' +
+          '<span class="bac-rd-of">/ <span id="bacRdTotal">–</span></span>' +
+          '<button type="button" class="bac-rd-btn" data-a="next" aria-label="الصفحة التالية" title="الصفحة التالية">' + IC.down + '</button>' +
+        '</div>' +
+        '<div class="bac-rd-grp" role="group" aria-label="التكبير والتصغير">' +
+          '<button type="button" class="bac-rd-btn" data-a="zout" aria-label="تصغير" title="تصغير (-)">' + IC.minus + '</button>' +
+          '<button type="button" class="bac-rd-btn bac-rd-zv" data-a="zcycle" id="bacRdZoom" title="اضغط للتبديل: ملاءمة العرض ← ملاءمة الصفحة ← 100%">100%</button>' +
+          '<button type="button" class="bac-rd-btn" data-a="zin" aria-label="تكبير" title="تكبير (+)">' + IC.plus + '</button>' +
+        '</div>' +
+        '</div>' +
+      '<div class="bac-rd-end">' +
+        '<div class="bac-rd-grp" role="group" aria-label="أدوات الدراسة">' +
+          '<button type="button" class="bac-rd-btn" data-a="nature" id="bacRdNature" aria-label="أصوات طبيعية" title="أصوات طبيعية">' + IC.nature + '</button>' +
+          '<button type="button" class="bac-rd-btn" data-a="timer" id="bacRdTimer" aria-label="مؤقت الدراسة" title="مؤقت الدراسة">' + IC.timer + '<span class="bac-rd-bdg" id="bacRdTimerBdg"></span></button>' +
+          '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" style="display:none">' + IC.save + '<span class="bac-rd-lb" id="bacRdSaveTxt">حفظ</span></button>' +
+          '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" aria-label="ملء الشاشة" title="ملء الشاشة">' + IC.fs + '</button>' +
+        '</div>' +
+        '<button type="button" class="bac-rd-btn bac-rd-dl" data-a="dl" id="bacRdDl" title="تنزيل">' + IC.dl + '<span class="bac-rd-lb" id="bacRdDlTxt">تنزيل</span></button>' +
       '</div>' +
-      '<div class="bac-rd-grp">' +
-        '<button type="button" class="bac-rd-btn" data-a="fitw" title="ملاءمة العرض">↔<span class="bac-rd-sm"> العرض</span></button>' +
-        '<button type="button" class="bac-rd-btn" data-a="fitp" title="ملاءمة الصفحة كاملة">▯<span class="bac-rd-sm"> الصفحة</span></button>' +
-      '</div>' +
-      '<div class="bac-rd-grp">' +
-        '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" style="display:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span id="bacRdSaveTxt">حفظ</span></button>' +
-        '<button type="button" class="bac-rd-btn" data-a="dl" id="bacRdDl" title="تنزيل">⬇<span id="bacRdDlTxt">تنزيل</span></button>' +
-        '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" title="ملء الشاشة">⛶</button>' +
-      '</div>' +
+      '<span class="bac-rd-prog" id="bacRdProg"></span>' +
     '</div>' +
     '<div class="bac-rd-body">' +
       '<div class="bac-rd-scroll" id="bacRdScroll" tabindex="0" aria-label="محتوى الملف"><div class="bac-rd-pages" id="bacRdPages"></div></div>' +
@@ -181,7 +250,7 @@ function build() {
     '</div>';
   document.body.appendChild(root);
 
-  ['Title', 'Scroll', 'Pages', 'Page', 'Total', 'Zoom', 'Msg', 'Toast', 'Dl', 'DlTxt', 'Fs', 'Save', 'SaveTxt']
+  ['Title', 'Scroll', 'Pages', 'Page', 'Total', 'Zoom', 'Msg', 'Toast', 'Dl', 'DlTxt', 'Fs', 'Save', 'SaveTxt', 'Prog', 'Nature', 'Timer', 'TimerBdg']
     .forEach(function (k) { el[k] = $('bacRd' + k); });
 
   root.addEventListener('click', function (e) {
@@ -263,6 +332,23 @@ function syncSave() {
 }
 window.addEventListener('bac-sl-change', syncSave);
 
+/* مزامنة زرّي المؤقت وأصوات الطبيعة مع أزرار الشريط الرئيسي للموقع
+   (نفس المنطق والحالة؛ القارئ يضغطهما ويعكس حالتهما فقط). */
+function syncExt() {
+  if (!root || !el.Timer) return;
+  var tb = document.getElementById('bacTimerBtn');
+  el.Timer.style.display = tb ? '' : 'none';
+  if (tb) {
+    var wOpen = !!document.querySelector('.bac-timer-widget.open');
+    var bd = document.getElementById('bacTimerBadge');
+    el.Timer.classList.toggle('on', wOpen || tb.classList.contains('active'));
+    el.TimerBdg.textContent = tb.classList.contains('active') && bd ? bd.textContent : '';
+  }
+  var nb = document.getElementById('bacNatureBtn');
+  el.Nature.style.display = nb ? '' : 'none';
+  if (nb) el.Nature.classList.toggle('on', nb.classList.contains('playing'));
+}
+
 function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
 
 function onKey(e) {
@@ -289,11 +375,18 @@ function act(a) {
     case 'zin': S.fit = null; setZoom(S.zoom * 1.2); break;
     case 'zout': S.fit = null; setZoom(S.zoom / 1.2); break;
     case 'zreset': S.fit = null; setZoom(1); break;
+    case 'zcycle':
+      if (S.fit === 'width') fitPage();
+      else if (S.fit === 'page') { S.fit = null; setZoom(1); }
+      else fitWidth();
+      break;
     case 'fitw': fitWidth(); break;
     case 'fitp': fitPage(); break;
     case 'dl': download(); break;
     case 'fs': toggleFs(); break;
     case 'save': saveToggle(); break;
+    case 'nature': var nb = document.getElementById('bacNatureBtn'); if (nb) nb.click(); setTimeout(syncExt, 60); break;
+    case 'timer': var tb = document.getElementById('bacTimerBtn'); if (tb) tb.click(); setTimeout(syncExt, 60); break;
   }
 }
 
@@ -311,10 +404,12 @@ function open(o) {
     scroll: { x: window.pageXOffset || 0, y: window.pageYOffset || 0 }
   };
   el.Title.textContent = o.title || '';
+  el.Title.title = o.title || '';
   el.Pages.innerHTML = '';
   el.Total.textContent = '–';
   el.Page.value = '1';
   el.Zoom.textContent = '100%';
+  el.Prog.style.width = '0';
   el.DlTxt.textContent = 'تنزيل';
   el.Dl.title = S.type === 'images' ? 'تنزيل كل الصور في ملف PDF واحد' : 'تنزيل الملف';
   el.Dl.disabled = false;
@@ -328,7 +423,9 @@ function open(o) {
   /* o.history === false: فتح تلقائي عند دخول الصفحة (لا نضيف سجلًا، فيعود زر الرجوع مباشرة للصفحة السابقة) */
   if (!histPushed && o.history !== false) { try { history.pushState({ bacReader: 1 }, ''); histPushed = true; } catch (e) {} }
 
-  syncSave();
+  try { syncSave(); syncExt(); } catch (e) { console.warn('[Obtiko][القارئ] sync', e); }
+  clearInterval(extTimer);
+  extTimer = setInterval(syncExt, 700);
   if (S.type === 'images') initImages(); else initPdf();
   return true;
 }
@@ -349,6 +446,7 @@ function close(fromPop) {
   if (!root) return;
   var onClose = S && S.o && typeof S.o.onClose === 'function' ? S.o.onClose : null;
   var sc = S ? S.scroll : null;
+  clearInterval(extTimer);
   if (fsElement()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
   cleanup();
   root.classList.remove('open'); window.dispatchEvent(new Event('bac-reader-change'));
@@ -461,7 +559,7 @@ function createPages(start) {
 /* ---------------------------------------------------------
    التخطيط والتكبير
    --------------------------------------------------------- */
-function availW() { return Math.max(200, el.Scroll.clientWidth - (window.innerWidth <= 640 ? 12 : 24)); }
+function availW() { return Math.max(200, el.Scroll.clientWidth - (window.innerWidth <= 760 ? 12 : 24)); }
 
 function layout() {
   var avail = availW();
@@ -524,12 +622,18 @@ function fitPage() {
   goTo(cur);
 }
 
+function updateProg() {
+  var sc = el.Scroll, m = sc.scrollHeight - sc.clientHeight;
+  el.Prog.style.width = (m > 0 ? Math.min(100, Math.max(0, sc.scrollTop / m * 100)) : 0) + '%';
+}
+
 function updateCur() {
   if (!S || !S.pages.length) return;
   var y = el.Scroll.scrollTop + el.Scroll.clientHeight / 3 - el.Pages.offsetTop;
   var i = pageAt(y);
   if (i !== S.cur) S.cur = i;
   if (document.activeElement !== el.Page) el.Page.value = S.cur + 1;
+  updateProg();
 }
 
 function goTo(i) {
@@ -538,6 +642,7 @@ function goTo(i) {
   S.cur = i;
   el.Scroll.scrollTop = el.Pages.offsetTop + S.pages[i].wrap.offsetTop - 8;
   if (document.activeElement !== el.Page) el.Page.value = i + 1;
+  updateProg();
 }
 
 /* ---------------------------------------------------------
@@ -625,7 +730,7 @@ function toggleFs() {
     var r = fn.call(root);
     if (r && r.catch) r.catch(function () { root.classList.toggle('focus'); });
   } else {
-    /* متصفحات بلا Fullscreen API (مثل iPhone): نخفي الشريط العلوي فقط */
+    /* متصفحات بلا Fullscreen API (مثل iPhone): نخفي العنوان فقط */
     root.classList.toggle('focus');
     el.Fs.classList.toggle('on', root.classList.contains('focus'));
     setTimeout(function () { if (S) layout(); }, 50);

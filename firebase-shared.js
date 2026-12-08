@@ -63,8 +63,9 @@ function boot() {
     .then(function () {
       if (typeof firebase !== 'undefined') return;
       return loadScript(CDN + 'firebase-app-compat.js')
-        .then(function () { return loadScript(CDN + 'firebase-auth-compat.js'); })
-        .then(function () { return loadScript(CDN + 'firebase-firestore-compat.js'); });
+        .then(function () {
+          return Promise.all([loadScript(CDN + 'firebase-auth-compat.js'), loadScript(CDN + 'firebase-firestore-compat.js')]);
+        });
     })
     .then(function () {
       if (!firebase.apps || !firebase.apps.length) {

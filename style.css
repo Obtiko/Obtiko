@@ -3107,3 +3107,7 @@ html .bac-timer-finish-overlay.show .bac-timer-finish-icon { animation: bacTimer
     html .bac-notif-panel.open .bac-notif-item, .bac-notif-badge.show, .bac-timer-btn.active .bac-timer-badge,
     .bac-notif-btn:has(.bac-notif-badge.show) svg, html .bac-timer-finish-overlay.show .bac-timer-finish-icon { animation: none; }
 }
+
+/* شارة عدد الإشعارات: مخفية افتراضيًا من أول لحظة (كانت تظهر «0» قبل تحميل notifications.js) */
+.bac-notif-badge { display: none; }
+.bac-notif-badge.show { display: flex; }

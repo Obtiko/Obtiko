@@ -228,7 +228,7 @@
       window.requestAnimationFrame(function () { window.requestAnimationFrame(bacReveal); });
     }
     Promise.all(bacPending).then(go, go);
-    setTimeout(go, 3500);
+    setTimeout(go, 1500);
   }
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
@@ -240,6 +240,8 @@
     st.id = 'bacAutoReaderStyle';
     st.textContent = '.bac-auto-reader .lessons,.bac-auto-reader .download-all-section,.bac-auto-reader #bacLessonZoomBar{display:none!important}';
     document.head.appendChild(st);
+    /* تحميل القارئ فورًا حتى لا ينتظر عند الفتح */
+    loadScriptTag(siblingUrl('reader.js')).catch(function () {});
   }, 'إخفاء واجهة الدروس القديمة');
 
   function initThemeToggle() {
@@ -598,12 +600,24 @@
     return window.bacOpenReader(opts);
   }
 
+  /* حذف واجهة الدروس القديمة نهائيًا (صور الدروس، زر تنزيل الكل، شريط الحجم) من الصفحة
+     بعد نجاح فتح القارئ (الصور قد أُخذت مصادرها منه قبل ذلك). تبقى حاوية .lessons فارغة
+     لأن ميزة «الدراسة لاحقًا» تتعرّف على صفحات الدروس من وجودها. */
+  function removeLegacyLessonUI() {
+    qsa('.lessons .lesson, .download-all-section, #bacLessonZoomBar').forEach(function (n) { n.remove(); });
+    var st = document.getElementById('bacAutoReaderStyle');
+    if (st) st.remove();
+    document.documentElement.classList.remove('bac-auto-reader');
+  }
+
   /* صفحات الدروس (L_*): فتح القارئ مباشرة عند الدخول، وعند إغلاقه نعود لصفحة الشعبة. */
   function initLessonAutoReader() {
     var root = document.documentElement;
     if (!root.classList.contains('bac-auto-reader')) return;
     function reveal() { root.classList.remove('bac-auto-reader'); }
 
+    if (window.__bacAutoReaderStarted) return;
+    window.__bacAutoReaderStarted = true;
     var tries = 0;
     (function attempt() {
       /* 1) صفحات الصور (الحالة المعتادة) */
@@ -622,10 +636,10 @@
         }
       }
 
-      if (p) { p.then(function (ok) { if (ok === false) reveal(); }, reveal); return; }
+      if (p) { p.then(function (ok) { if (ok === false) reveal(); else removeLegacyLessonUI(); }, reveal); return; }
 
       /* 3) المحتوى لم يظهر بعد: أعد المحاولة حتى 3 ثوانٍ ثم اكشف الصفحة */
-      if (++tries < 20) { setTimeout(attempt, 150); return; }
+      if (++tries < 100) { setTimeout(attempt, 50); return; }
       reveal();
     })();
   }
@@ -2584,7 +2598,7 @@ window.addEventListener('bac-reader-change', function () {
     var LIGHT = ['logo2.png', 'logo2.PNG', 'logo2.webp', 'logo2.jpg', 'logo2.jpeg', 'logo2.svg', 'logo-2.png', 'logo_light.png'];
     var list = DARK, idx = 0, readyResolve;
 
-    bacPending.push(new Promise(function (r) { readyResolve = r; }));
+    readyResolve = function () {}; /* لا ننتظر الشعار لكشف الصفحة */
 
     function load() {
       img.style.setProperty('display', 'block', 'important');
@@ -2743,7 +2757,7 @@ window.addEventListener('bac-reader-change', function () {
       var bell = document.createElement('button');
       bell.type = 'button'; bell.id = 'bacNotifBtn'; bell.className = 'bac-notif-btn';
       bell.setAttribute('aria-label', 'النشاطات'); bell.title = 'النشاطات';
-      bell.innerHTML = BAC_SVG.bell + '<span class="bac-btn-label">النشاطات</span><span class="bac-notif-badge" id="bacNotifBadge">0</span>';
+      bell.innerHTML = BAC_SVG.bell + '<span class="bac-btn-label">النشاطات</span><span class="bac-notif-badge" id="bacNotifBadge"></span>';
       topBar.appendChild(bell);
     }
 
@@ -2840,6 +2854,7 @@ window.addEventListener('bac-reader-change', function () {
      9. التهيئة العامة
      --------------------------------------------------------- */
   function init() {
+    safeRun(initLessonAutoReader, 'فتح القارئ مباشرة في صفحات الدروس');
     safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
     safeRun(initThemeToggle, 'الوضع الداكن/الفاتح');
     safeRun(initGridStagger, 'أنيميشن الدخول حسب موضع البطاقة');
@@ -2851,7 +2866,6 @@ window.addEventListener('bac-reader-change', function () {
     safeRun(initVisitedTopicsTracking, 'تمييز المواضيع التي تمت زيارتها');
     safeRun(initPdfCardReader, 'قارئ ملفات PDF للمواضيع');
     safeRun(preloadReader, 'تحميل القارئ مسبقًا');
-    safeRun(initLessonAutoReader, 'فتح القارئ مباشرة في صفحات الدروس');
     safeRun(initBranchStateMemory, 'تذكر حالة بطاقات الشعبة عند الرجوع');
     safeRun(initCardAccordion, 'فتح/إغلاق بطاقات المواد بسلاسة');
     safeRun(restoreReturnScroll, 'استعادة موضع التمرير عند العودة من القارئ');

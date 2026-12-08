@@ -265,16 +265,32 @@ function serverTs() { return ctxRef.firebase.firestore.FieldValue.serverTimestam
 /* حماية من الضغط المتكرر السريع: عملية واحدة فقط لكل عنصر في نفس الوقت */
 var busy = {};
 
+var PENDING_KEY = 'obtiko_sl_pending';
+function loadPending() {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function savePending(m) {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function addPending(id, title, link, newTab) {
+  var m = loadPending();
+  m['sl_' + id] = { path: pagePath(), leftAt: null, body: 'ما تنساش تكمل: ' + title, link: link || '', newTab: !!newTab };
+  savePending(m);
+}
+function isPending(id) { return !!loadPending()['sl_' + id]; }
+
 /* إزالة إشعار التذكير الخاص بعنصر محفوظ (المعرّف الثابت الجديد + القديم sl_<id>_<n>) */
 function removeReminderNotif(id) {
+  var m = loadPending();
+  if (m['sl_' + id]) { delete m['sl_' + id]; savePending(m); }
   return Promise.all(['sl_' + id, 'sl_' + id + '_0', 'sl_' + id + '_1', 'sl_' + id + '_2'].map(function (nid) {
     return ctxRef.db.collection('notifications').doc(nid).delete().catch(function () {});
   }));
 }
 
 /* تسجيل study_reminder في نفس مجموعة notifications (معرّف ثابت sl_<id> فلا تكرار).
-   fromUid مضاف لأن قواعد الإشعارات الحالية قد تشترطه عند الإنشاء. */
-function writeStudyNotification(id, title, link, newTab) {
+   pending = true: يُسجَّل في السجل كمقروء (بلا عدّاد ولا لافتة) حتى يخرج المستخدم من الصفحة. */
+function writeStudyNotification(id, title, link, newTab, pending) {
   return ctxRef.db.collection('notifications').doc('sl_' + id).set({
     uid: ctxRef.me.uid,
     fromUid: ctxRef.me.uid,
@@ -284,13 +300,14 @@ function writeStudyNotification(id, title, link, newTab) {
     link: link || '',
     newTab: !!newTab,
     savedId: id,
-    read: false,
+    read: !!pending,
     createdAt: serverTs()
   });
 }
 /* لا يرفض أبدًا: فشل الإشعار لا يُبطل الحفظ نفسه */
-function recordSaveNotification(id, title, link, newTab, savedRef) {
-  return writeStudyNotification(id, title, link, newTab).then(function () {
+function recordSaveNotification(id, title, link, newTab, savedRef, pending) {
+  return writeStudyNotification(id, title, link, newTab, pending).then(function () {
+    if (pending) addPending(id, title, link, newTab);
     return savedRef.update({ notifSaved: true });
   }).catch(function (err) {
     console.error('[Obtiko][الدراسة لاحقًا] تعذّر تسجيل الإشعار (تحقّق من قواعد notifications)', err);
@@ -317,12 +334,11 @@ function toggleTopic(opt, id) {
     targetUrl: opt.absUrl, pagePath: pagePath(),
     reminderCount: 0, notifSaved: false, createdAt: serverTs(), lastRemindedAt: null
   };
-  return removeReminderNotif(id).then(function () {
-    return ref.set(data);
-  }).then(function () {
+  removeReminderNotif(id); /* بلا انتظار: لا يؤخّر الحفظ */
+  return ref.set(data).then(function () {
     saved.set(id, data); refreshButton();
     toast('تم حفظ «' + opt.name + '» للدراسة لاحقًا 🔖');
-    return recordSaveNotification(id, data.title, data.targetUrl, true, ref);
+    recordSaveNotification(id, data.title, data.targetUrl, true, ref, true); /* في الخلفية */
   }).catch(function (err) { toast(explainError(err)); throw err; })
     .finally(function () { busy[id] = false; });
 }
@@ -364,12 +380,11 @@ function toggleLesson() {
     unitKey: t.unit ? t.unit.key : null,
     reminderCount: 0, notifSaved: false, createdAt: serverTs(), lastRemindedAt: null
   };
-  return removeReminderNotif(t.id).then(function () {
-    return ref.set(data);
-  }).then(function () {
+  removeReminderNotif(t.id); /* بلا انتظار: لا يؤخّر الحفظ */
+  return ref.set(data).then(function () {
     saved.set(t.id, data); refreshButton();
     toast('تم الحفظ للدراسة لاحقًا 🔖');
-    return recordSaveNotification(t.id, data.title, data.pageUrl, false, ref);
+    recordSaveNotification(t.id, data.title, data.pageUrl, false, ref, true); /* في الخلفية */
   }).catch(function (err) { toast(explainError(err)); })
     .finally(function () { busy[t.id] = false; });
 }
@@ -502,7 +517,7 @@ function runRemindersOnce(docs) {
   docs.forEach(function (doc) {
     var d = doc.data();
     var count = d.reminderCount || 0;
-    if (count >= MAX_REMINDERS || shown.has(doc.id)) return; /* لا تكرار في نفس الزيارة */
+    if (count >= MAX_REMINDERS || shown.has(doc.id) || isPending(doc.id)) return; /* لا تكرار في نفس الزيارة */
     due.push({ doc: doc, d: d, count: count });
   });
   console.info('[Obtiko][الدراسة لاحقًا] محفوظ: ' + docs.length + ' — مستحق للتذكير الآن: ' + due.length);
