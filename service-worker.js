@@ -5,7 +5,7 @@
    (لا يخزن أي صفحات دروس أو ملفات PDF لتفادي استهلاك المساحة).
    ============================================================ */
 
-var CACHE_NAME = 'obtiko-shell-v1';
+var CACHE_NAME = 'obtiko-shell-v2';
 var CORE_ASSETS = [
     './',
     './index.html',

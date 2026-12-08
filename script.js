@@ -50,7 +50,7 @@
   (function redirectToSavedBranchIfHome() {
     try {
       var path = location.pathname;
-      var isHome = /(^|\/)index\.html$/.test(path) || /\/$/.test(path);
+      var isHome = /(^|\/)index(?:\.html)?\/?$/.test(path) || /\/$/.test(path);
       if (!isHome) return;
       var raw = localStorage.getItem('obtiko_saved_branch');
       if (!raw) return;
@@ -118,9 +118,10 @@
   var SITE_ROOT = 'https://obtiko.github.io/Obtiko/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
+  var BAC_VER = '6';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
-      return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name;
+      return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
     }
     return name;
   }
@@ -234,7 +235,7 @@
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
      حتى لا تظهر لحظة قبل القارئ. تُزال الفئة تلقائيًا إن تعذّر فتح القارئ. */
   safeRun(function () {
-    if (!/\/L_[^\/]*\.html$/.test(location.pathname)) return;
+    if (!/\/L_[^\/]*(?:\.html)?\/?$/.test(location.pathname)) return;
     document.documentElement.classList.add('bac-auto-reader');
     var st = document.createElement('style');
     st.id = 'bacAutoReaderStyle';
@@ -545,8 +546,8 @@
     /* تسجيل النشاط الفعلي (وحدة/موضوع/درس) في «آخر النشاطات» */
     safeRun(function () {
       var p = location.pathname;
-      if (opts && opts.title && /\/(L_|I_|P_|S_|T_)[^\/]*\.html$/.test(p)) {
-        bacRecordRecent(p + (/\/T_[^\/]*\.html$/.test(p) ? location.search : ''), opts.title);
+      if (opts && opts.title && /\/(L_|I_|P_|S_|T_)[^\/]*(?:\.html)?\/?$/.test(p)) {
+        bacRecordRecent(p + (/\/T_[^\/]*(?:\.html)?\/?$/.test(p) ? location.search : ''), opts.title);
       }
     }, 'تسجيل آخر النشاطات');
     return loadScriptTag(siblingUrl('reader.js')).then(function () {
@@ -713,7 +714,7 @@
   }
 
   function enhanceLessonImages() {
-    if (/\/L_[^\/]*\.html$/.test(location.pathname)) return;
+    if (/\/L_[^\/]*(?:\.html)?\/?$/.test(location.pathname)) return;
     qsa('.lesson > img').forEach(function (img) {
       if (img.closest('.bac-img-frame')) return;
 
@@ -767,7 +768,7 @@
      6ب. شريط التحكم بحجم صور الدروس
      --------------------------------------------------------- */
   function initLessonZoomControl() {
-    if (/\/L_[^\/]*\.html$/.test(location.pathname)) return;
+    if (/\/L_[^\/]*(?:\.html)?\/?$/.test(location.pathname)) return;
     var lessonsEl = document.querySelector('.lessons');
     if (!lessonsEl || document.getElementById('bacLessonZoomBar')) return;
     /* الصفحات التي تفتح القارئ مباشرة (التمارين I_ والفقرات P_) لا تحتوي صور دروس
@@ -1491,7 +1492,7 @@
   }
 
   function initBacCloudFeatures() {
-    if (/admin\.html$/.test(location.pathname)) return;
+    if (/admin(?:\.html)?\/?$/.test(location.pathname)) return;
     if (pageManagesOwnFirebase()) { bacTrackOwnFirebasePage(); return; }
 
     loadScriptTag(siblingUrl('firebase-shared.js'))
@@ -2102,7 +2103,7 @@
     });
   }
 
-  var BRANCH_TOP_PAGE_RE = /\/Branches\/1_(science|math|technical|economy|info)\.html$/;
+  var BRANCH_TOP_PAGE_RE = /\/Branches\/1_(science|math|technical|economy|info)(?:\.html)?\/?$/;
 
   /* بيانات الشعبة الحالية إن كانت الصفحة هي صفحة شعبة (نفس القيم المستخدمة في بطاقات الرئيسية) */
   var BAC_BRANCH_PAGES = {
@@ -2174,7 +2175,7 @@
     qsa('a.back').forEach(function (a) {
       if (a.closest('.auth-gate')) return;
       var href = a.getAttribute('href') || '';
-      if (/(^|\/)index\.html$/.test(href)) a.remove();
+      if (/(^|\/)index(?:\.html)?\/?$/.test(href)) a.remove();
     });
   }
 
@@ -2185,7 +2186,7 @@
   function initOverscrollHome() {
     if (document.getElementById('bacHomeRing')) return;
     var path = location.pathname;
-    if (/(^|\/)index\.html$/.test(path) || /\/$/.test(path) || /admin\.html$/.test(path)) return;
+    if (/(^|\/)index(?:\.html)?\/?$/.test(path) || /\/$/.test(path) || /admin(?:\.html)?\/?$/.test(path)) return;
 
     var C = 2 * Math.PI * 26;
     var WHEEL_MAX = 1500, TOUCH_MAX = 560;   /* كانت 700 / 260: الآن أقل حساسية */
@@ -2322,8 +2323,8 @@
      مع مفتاحي ×10³ و ×10⁻³): زر عائم يفتح/يغلق اللوحة فوق كل شيء، حتى فوق القارئ.
      --------------------------------------------------------- */
   function initPhysicsCalc() {
-   var isPhys = /\/(L_physic|I_physic|S_physic2?|T_physic)\.html$/.test(location.pathname);
-   var isMath = /\/(L_math|I_math|S_math_(E|m|T|Sc)|T_math)\.html$/.test(location.pathname);
+   var isPhys = /\/(L_physic|I_physic|S_physic2?|T_physic)(?:\.html)?\/?$/.test(location.pathname);
+   var isMath = /\/(L_math|I_math|S_math_(E|m|T|Sc)|T_math)(?:\.html)?\/?$/.test(location.pathname);
    if (!isPhys && !isMath) return;
     if (document.getElementById('bacPcFab')) return;
 
@@ -2371,12 +2372,12 @@ window.addEventListener('bac-reader-change', function () {
   function initPhysicsBanners() {
     var p = location.pathname;
     /* الفيزياء والعلوم الطبيعية: الدروس (L_) وسلاسل التمارين (I_) وفقط الفصل الأول من المواضيع المتنوعة (T_) */
-    var onTarget = /\/(L_physic|I_physic|L_science2?|I_science|S_science2?)\.html$/.test(p) ||
-      (/\/T_(physic|science)\.html$/.test(p) && new URLSearchParams(location.search).get('c') === '1');
+    var onTarget = /\/(L_physic|I_physic|L_science2?|I_science|S_science2?)(?:\.html)?\/?$/.test(p) ||
+      (/\/T_(physic|science)(?:\.html)?\/?$/.test(p) && new URLSearchParams(location.search).get('c') === '1');
     /* الرياضيات: كل الفصول — الدروس والملخصات (L_) وسلاسل التمارين (I_) ومواضيع البكالوريا (S_math_*) والمواضيع المتنوعة (T_math) */
-    if (/\/(L_math|I_math|S_math_(E|m|T|Sc)|T_math)\.html$/.test(p)) onTarget = true;
+    if (/\/(L_math|I_math|S_math_(E|m|T|Sc)|T_math)(?:\.html)?\/?$/.test(p)) onTarget = true;
     /* اللغة العربية: الدروس والملخصات (L_Arabic) ومواضيع البكالوريا (S_Arabic) */
-    if (/\/(L_Arabic|S_Arabic)\.html$/.test(p)) onTarget = true;
+    if (/\/(L_Arabic|S_Arabic)(?:\.html)?\/?$/.test(p)) onTarget = true;
     if (!onTarget) return;
     loadScriptTag(siblingUrl('physics-banners.js')).catch(function (e) {
       console.warn('[Obtiko] تعذّر تحميل physics-banners.js', e);
@@ -2446,7 +2447,7 @@ window.addEventListener('bac-reader-change', function () {
   function initMotivationalLine() {
     /* كل صفحات الموقع ما عدا الرئيسية (index.html) ولوحة الإدارة؛ القارئ طبقة منبثقة لا صفحة، فلا يتأثر */
     var path = location.pathname;
-    if (/(^|\/)index\.html$/.test(path) || /\/$/.test(path) || /admin\.html$/.test(path)) return;
+    if (/(^|\/)index(?:\.html)?\/?$/.test(path) || /\/$/.test(path) || /admin(?:\.html)?\/?$/.test(path)) return;
     var h1 = qs('.hero h1');
     if (!h1) return;
     var p = qs('.hero p');
@@ -2691,7 +2692,7 @@ window.addEventListener('bac-reader-change', function () {
   function initRecentLessons() {
     ensureBranchUserbar();
     var path = location.pathname;
-    if (/\/L_[^\/]*\.html$/.test(path)) {
+    if (/\/L_[^\/]*(?:\.html)?\/?$/.test(path)) {
       var h = qs('.hero h1');
       var title = stripLead(h ? h.textContent : document.title);
       if (title) bacRecordRecent(path, title);
@@ -2755,7 +2756,7 @@ window.addEventListener('bac-reader-change', function () {
 
   function initTopBarButtons() {
     var topBar = document.getElementById('topBar');
-    if (!topBar || /admin\.html$/.test(location.pathname)) return;
+    if (!topBar || /admin(?:\.html)?\/?$/.test(location.pathname)) return;
     var ownFb = pageManagesOwnFirebase();
 
     if ((!ownFb || document.querySelector('script[src*="notifications.js"]')) && !document.getElementById('bacNotifBtn')) {
