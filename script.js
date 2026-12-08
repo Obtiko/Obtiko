@@ -188,6 +188,7 @@
       if (document.querySelector('link[data-bac-css="' + n + '"], link[href$="' + n + '"]')) return;
       var l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = siblingUrl(n); l.setAttribute('data-bac-css', n);
+      l.onerror = function () { l.onerror = null; l.href = siblingUrl('Background.css'); };
       document.head.appendChild(l);
     });
   }
@@ -217,7 +218,7 @@
   /* وعود التحميل الأساسية: لا تُكشف الصفحة إلا بعد اكتمالها (انظر bacRevealWhenReady) */
   var bacPending = [];
   safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {})); }, 'أيقونات بدل الإيموجي');
-  safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('background.js')).catch(function () {})); }, 'الخلفية');
+  safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('background.js')).catch(function () { return loadScriptTag(siblingUrl('Background.js')); }).catch(function () {})); }, 'الخلفية');
 
   /* كشف الصفحة بعد جاهزية التنسيق والأيقونات (مع مهلة أمان) */
   function bacReveal() { document.documentElement.classList.remove('bac-pre'); }
