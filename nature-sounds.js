@@ -208,6 +208,7 @@ function makeAudio(s) {
   var a = new Audio();
   a._i = 0;
   a.loop = true; a.preload = 'auto';
+  a.addEventListener('ended', function () { a.currentTime = 0; a.play().catch(function () {}); });
   a.src = fileUrl(s.files[0]);
   a.addEventListener('playing', function () { var c = cardOf(s.id); if (c) c.classList.remove('load'); });
   a.addEventListener('error', function () {
@@ -264,5 +265,57 @@ function openPanel() { build(); place(); open = true; panel.classList.add('open'
 function close() { if (!panel) return; open = false; panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true'); }
 function toggle() { if (open) close(); else openPanel(); }
 
-window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll };
+/* ---------- استمرار الصوت بين الصفحات ---------- */
+var ST_KEY = 'obtiko_nature_state';
+var waiting = false;
+
+function saveState() {
+  try {
+    if (cur && audios[cur]) {
+      sessionStorage.setItem(ST_KEY, JSON.stringify({ id: cur, t: audios[cur].currentTime || 0 }));
+    } else if (!waiting) {
+      sessionStorage.removeItem(ST_KEY);
+    }
+  } catch (e) {}
+}
+
+function resume() {
+  var s = null;
+  try { s = JSON.parse(sessionStorage.getItem(ST_KEY)); } catch (e) {}
+  if (!s) return;
+  var snd = byId(s.id);
+  if (!snd) return;
+  build();
+  var a = audios[s.id] || (audios[s.id] = makeAudio(snd));
+  var seek = function () { try { a.currentTime = a.duration ? (s.t % a.duration) : s.t; } catch (e) {} };
+  if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true });
+
+  function arm() {
+    waiting = true;
+    var go = function () {
+      document.removeEventListener('pointerdown', go, true);
+      document.removeEventListener('keydown', go, true);
+      start();
+    };
+    document.addEventListener('pointerdown', go, true);
+    document.addEventListener('keydown', go, true);
+  }
+  function start() {
+    a.volume = 0;
+    var p = a.play();
+    if (!p || !p.then) return;
+    p.then(function () {
+      waiting = false; cur = s.id; mark(); fade(s.id, vol, 900);
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      arm();
+    });
+  }
+  start();
+  }
+
+ setInterval(saveState, 1000);
+ window.addEventListener('pagehide', saveState);
+
+ window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll, resume: resume };
 })();

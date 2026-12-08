@@ -118,7 +118,7 @@
   var SITE_ROOT = 'https://obtiko.github.io/Obtiko/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '6';
+  var BAC_VER = '7';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -2860,7 +2860,14 @@ window.addEventListener('bac-reader-change', function () {
       return lib.getDocument(Object.assign({ range: transport, length: len }, opts || {}));
     }).catch(function () { return plain(); });
   };
-
+  function initNatureResume() {
+    var has = null;
+    try { has = sessionStorage.getItem('obtiko_nature_state'); } catch (e) {}
+    if (!has) return;
+    loadScriptTag(siblingUrl('nature-sounds.js')).then(function () {
+      window.BacNatureSounds.resume();
+    }).catch(function () {});
+  }
   /* ---------------------------------------------------------
      9. التهيئة العامة
      --------------------------------------------------------- */
@@ -2885,6 +2892,7 @@ window.addEventListener('bac-reader-change', function () {
     safeRun(rebuildNavMenu, 'توحيد قائمة التنقل الجانبية');
     safeRun(ensureNavActions, 'حاوية أزرار الشريط العلوي');
     safeRun(initTopBarButtons, 'أزرار الشريط: النشاطات وتنزيل/حفظ');
+    safeRun(initNatureResume, 'استئناف الأصوات الطبيعية');
     safeRun(bacEnsureManifestAndSW, 'تثبيت الموقع (PWA)');
     safeRun(ensureBrand, 'شعار الشريط العلوي');
     safeRun(initRecentLessons, 'آخر الدروس المزارة');
