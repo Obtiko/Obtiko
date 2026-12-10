@@ -39,6 +39,11 @@ let summariesData = [];
 let usersCount = 0;
 
 /* ═══════════ أدوات عامة ═══════════ */
+/* لا يُعرض رابط الملف للأدمن إلا إذا كان رابط Firebase Storage الحقيقي لمشروعنا.
+   أي رابط آخر (موقع مزيف، javascript: ...) يُعتبر مشبوهًا ولا يُفتح من اللوحة. */
+const SAFE_FILE_URL = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/bacorbit-c5d67\.(firebasestorage\.app|appspot\.com)\/o\//;
+function isSafeFileUrl(u){ return typeof u === 'string' && SAFE_FILE_URL.test(u); }
+
 function ts(c){ return (c && c.toMillis) ? c.toMillis() : (typeof c==='number' ? c : Date.now()); }
 function fmtDate(ms){
   if(!ms) return '';
@@ -131,7 +136,7 @@ function buildForumItem(p, isReply){
   div.className = 'admin-item' + (isReply ? ' is-reply' : '');
 
   let badges = '';
-  if(p.removed) badges += '<span class="admin-item-badge danger">⚠️ مُزال تلقائيًا</span>';
+  if(p.removed) badges += '<span class="admin-item-badge danger">⚠️ مخفي بانتظار مراجعتك</span>';
   if(p.deleted) badges += '<span class="admin-item-badge danger">🗑️ محذوف</span>';
   if(p.reportCount) badges += '<span class="admin-item-badge">🚩 ' + p.reportCount + ' بلاغ</span>';
 
@@ -143,7 +148,10 @@ function buildForumItem(p, isReply){
     (badges ? '<div style="margin-bottom:8px">' + badges + '</div>' : '') +
     '<div class="admin-item-text">' + (p.text ? esc(p.text) : '<span style="color:var(--footer-text)">(بدون نص، مرفق فقط)</span>') + '</div>' +
     '<div class="admin-item-actions">' +
+      (p.removed ? '<button type="button" class="admin-btn" data-restore-post="' + p.id + '">↩ استعادة (البلاغات كيدية)</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn danger" data-del-post="' + p.id + '">🗑 حذف نهائي</button>' : '') +
+      (p.uid ? '<button type="button" class="admin-btn danger" data-ban-user="' + esc(p.uid) + '" data-ban-post="' + p.id + '">' +
+        (isUserBanned(p.uid) ? '✅ رفع الحظر عن صاحبه' : '🚫 حظر صاحبه') + '</button>' : '') +
     '</div>';
 
   return div;
@@ -164,6 +172,37 @@ function renderForum(){
     const replies = postsData.filter(r => r.parentId === p.id).sort((a,b) => ts(a.createdAt) - ts(b.createdAt));
     replies.forEach(r => list.appendChild(buildForumItem(r, true)));
   });
+}
+
+function isUserBanned(uid){
+  const u = usersDocs.find(x => x.id === uid);
+  return !!(u && u.banned === true);
+}
+
+async function restorePost(id){
+  if(!confirm('استعادة هذا المحتوى وتصفير بلاغاته؟')) return;
+  try{
+    await db.collection('forumPosts').doc(id).update({ removed: false, reportCount: 0, reports: {} });
+    toast('تمت استعادة المحتوى ↩');
+  }catch(err){
+    toast('تعذّرت الاستعادة: ' + (err.message || 'خطأ غير معروف'), 'err');
+  }
+}
+
+async function toggleBanUser(uid, postId){
+  const banned = isUserBanned(uid);
+  if(!confirm(banned ? 'رفع الحظر عن هذا الحساب؟' : 'حظر هذا الحساب من المنتدى؟')) return;
+  try{
+    await db.collection('users').doc(uid).update(banned
+      ? { banned: false }
+      : { banned: true, bannedAt: firebase.firestore.FieldValue.serverTimestamp(), bannedFor: postId || null });
+    const u = usersDocs.find(x => x.id === uid);
+    if(u) u.banned = !banned;
+    renderForum();
+    toast(banned ? 'تم رفع الحظر ✅' : 'تم حظر الحساب 🚫');
+  }catch(err){
+    toast('تعذّرت العملية: ' + (err.message || 'خطأ غير معروف'), 'err');
+  }
 }
 
 async function deleteForumPost(id){
@@ -198,11 +237,13 @@ function buildSummaryItem(s){
       (s.level ? '<span class="admin-item-badge">' + esc(s.level) + '</span>' : '') +
     '</div>' +
     '<div class="admin-item-text">أُرسل بواسطة: ' + esc(s.submitterName || 'مستخدم') + '</div>' +
-    (s.fileUrl ? '<a class="admin-summary-link" href="' + esc(s.fileUrl) + '" target="_blank" rel="noopener">📄 معاينة الملف ↗</a><br>' : '') +
+    (isSafeFileUrl(s.fileUrl)
+      ? '<a class="admin-summary-link" href="' + esc(s.fileUrl) + '" target="_blank" rel="noopener noreferrer">📄 معاينة الملف ↗</a><br>'
+      : '<div class="admin-item-text" style="color:var(--danger)">🚨 رابط الملف مشبوه (ليس من Firebase Storage) — لم يُعرض الرابط. الأفضل رفض هذا الطلب وحذفه.</div>') +
     (s.status === 'rejected' && s.rejectionReason ? '<div class="admin-item-text" style="color:var(--danger)">سبب الرفض: ' + esc(s.rejectionReason) + '</div>' : '') +
     '<div class="admin-item-actions">' +
       (s.status === 'pending'
-        ? '<button type="button" class="admin-btn" data-approve="' + s.id + '">✅ قبول ونشر</button>' +
+        ? (isSafeFileUrl(s.fileUrl) ? '<button type="button" class="admin-btn" data-approve="' + s.id + '">✅ قبول ونشر</button>' : '') +
           '<button type="button" class="admin-btn danger" data-reject-toggle="' + s.id + '">❌ رفض</button>'
         : '') +
       '<button type="button" class="admin-btn danger" data-del-summary="' + s.id + '">🗑 حذف السجل</button>' +
@@ -490,6 +531,12 @@ document.addEventListener('click', async (e) => {
   const periodBtn = e.target.closest('[data-rank-period]');
   if(periodBtn){ rankPeriod = parseInt(periodBtn.dataset.rankPeriod, 10) || 7; renderStats(); return; }
 
+  const restoreBtn = e.target.closest('[data-restore-post]');
+  if(restoreBtn){ restorePost(restoreBtn.dataset.restorePost); return; }
+
+  const banBtn = e.target.closest('[data-ban-user]');
+  if(banBtn){ toggleBanUser(banBtn.dataset.banUser, banBtn.dataset.banPost); return; }
+
   const delPost = e.target.closest('[data-del-post]');
   if(delPost){ deleteForumPost(delPost.dataset.delPost); return; }
 
@@ -518,27 +565,33 @@ document.addEventListener('click', async (e) => {
 
 /* ═══════════ الاستماع الحي للبيانات (بعد التأكد من صلاحية الأدمن فقط) ═══════════ */
 let listenersStarted = false;
+let adminUnsubs = [];   /* دوال إيقاف المستمعين: كانت لا تُستدعى فتتضاعف المستمعات عند تسجيل الخروج ثم الدخول */
+function stopListeners(){
+  adminUnsubs.forEach(function(u){ try{ u(); }catch(e){} });
+  adminUnsubs = [];
+  listenersStarted = false;
+}
 function initListeners(){
   if(listenersStarted) return;
   listenersStarted = true;
   loadVisits();
 
-  db.collection('forumPosts').orderBy('createdAt', 'desc').limit(500)
+  adminUnsubs.push(db.collection('forumPosts').orderBy('createdAt', 'desc').limit(500)
     .onSnapshot(snap => {
       postsData = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
       renderForum();
       renderStats();
-    }, err => toast('تعذّر تحميل بيانات المنتدى: ' + err.message, 'err'));
+    }, err => toast('تعذّر تحميل بيانات المنتدى: ' + err.message, 'err')));
 
-  db.collection('summaries').orderBy('createdAt', 'desc').limit(500)
+  adminUnsubs.push(db.collection('summaries').orderBy('createdAt', 'desc').limit(500)
     .onSnapshot(snap => {
       summariesData = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
       renderSummaries();
       renderAnalytics();
-    }, err => toast('تعذّر تحميل الملخصات: ' + err.message, 'err'));
+    }, err => toast('تعذّر تحميل الملخصات: ' + err.message, 'err')));
 
   db.collection('users').get()
-    .then(snap => { usersCount = snap.size; usersDocs = snap.docs.map(d => d.data()); renderStats(); renderAnalytics(); })
+    .then(snap => { usersCount = snap.size; usersDocs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); renderStats(); renderAnalytics(); renderForum(); })
     .catch(() => {});
 }
 
@@ -553,7 +606,7 @@ function boot(){
   $('#adminLoginBtn').addEventListener('click', handleLogin);
   $('#adminPasswordInput').addEventListener('keydown', e => { if(e.key === 'Enter') handleLogin(); });
   $('#adminSignoutBtn').addEventListener('click', async () => {
-    listenersStarted = false;
+    stopListeners();
     await auth.signOut();
   });
 

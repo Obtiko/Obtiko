@@ -6,18 +6,33 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://obtiko.github.io/Obtiko/add-files.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/calculator.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://obtiko.github.io/Obtiko/chat.html</loc>
     <changefreq>daily</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/play.html</loc>
+    <loc>https://obtiko.github.io/Obtiko/guidance.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/library.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/calculator.html</loc>
-    <changefreq>monthly</changefreq>
+    <loc>https://obtiko.github.io/Obtiko/play.html</loc>
+    <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
@@ -26,12 +41,12 @@
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/guidance.html</loc>
+    <loc>https://obtiko.github.io/Obtiko/submit-summary.html</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/1_science.html</loc>
+    <loc>https://obtiko.github.io/Obtiko/Branches/1_economy.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -41,27 +56,17 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/1_science.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/1_technical.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/1_economy.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/1_info.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/L_physic.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/L_law.html</loc>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_Accounting.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -81,92 +86,12 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/L_science.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/L_science2.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/L_Social.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/L_Social2.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_physic.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_law.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_physic2.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_Arabic.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_English.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_Islamic.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_E.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_Sc.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_T.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_science.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_science2.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_Social.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/S_Social2.html</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/L_Accounting.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -186,7 +111,42 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_french.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_law.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_math.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/L_mechanical.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_philo.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_physic.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_science.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/L_science2.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -197,6 +157,31 @@
   </url>
   <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/S_Accounting.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_Arabic.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_English.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_Islamic.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_Social.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_Social2.html</loc>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -216,7 +201,67 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_french.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_law.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_E.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_Sc.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_T.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_math_m.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://obtiko.github.io/Obtiko/Branches/S_mechanical.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_philo_ET.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_philo_MS.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_physic.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_physic2.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_science.html</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/S_science2.html</loc>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -226,8 +271,48 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://obtiko.github.io/Obtiko/Branches/M_calculator.html</loc>
-    <changefreq>yearly</changefreq>
+    <loc>https://obtiko.github.io/Obtiko/Branches/I_Islamic.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/I_math.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/I_physic.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/I_science.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/P_english.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/P_french.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/T_math.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/T_physic.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://obtiko.github.io/Obtiko/Branches/T_science.html</loc>
+    <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
 </urlset>

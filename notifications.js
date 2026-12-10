@@ -291,10 +291,18 @@ function init(ctx) {
     return items;
   }
 
-  ctx.db.collection('notifications')
-    .where('uid', '==', ctx.me.uid)
-    .limit(100)
-    .onSnapshot(function (qs) {
+  /* مستمع مشترك (firebase-shared.js): يتقاسمه study-later.js وصفحة «الدراسة لاحقًا»
+     بدل فتح اتصال منفصل لكل واحد. الرجوع إلى onSnapshot المباشر احتياطي فقط. */
+  function listen(name, next, error) {
+    if (window.BacFirebase && window.BacFirebase.subscribe) {
+      return window.BacFirebase.subscribe(name, ctx, next, error);
+    }
+    var q = ctx.db.collection(name).where('uid', '==', ctx.me.uid);
+    if (name === 'notifications') q = q.limit(100);
+    return q.onSnapshot(next, error);
+  }
+
+  listen('notifications', function (qs) {
       /* الترتيب على العميل: الجمع بين where(uid) وorderBy(createdAt) كان يتطلب
          فهرسًا مركّبًا في Firestore، وبدونه يفشل الاستماع بصمت فلا يظهر أي إشعار. */
       realItems = qs.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
@@ -320,9 +328,7 @@ function init(ctx) {
       console.error('[Obtiko][الإشعارات] تعذّر تحميل الإشعارات (على الأغلب Security Rules)', err);
     });
 
-  ctx.db.collection('savedLessons')
-    .where('uid', '==', ctx.me.uid)
-    .onSnapshot(function (qs) {
+  listen('savedLessons', function (qs) {
       savedItems = qs.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
       renderPanel();
     }, function (err) {

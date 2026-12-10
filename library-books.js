@@ -206,8 +206,8 @@ var LIBRARY_BOOKS = [
         subject: "الفيزياء",
         level: "الثالثة ثانوي",
         pdf: FILES_BASE + "Success Visa in Physical Sciences - Part 3.pdf",
-        /* غلاف مخصص لهذا الكتاب فقط: صورة صغيرة تبقى داخل الموقع نفسه
-           (مجلد library/covers/ في مستودع الموقع، لا تحذفه). */
+        /* غلاف مخصص لهذا الكتاب فقط: صورة صغيرة محفوظة في مستودع الملفات
+           (مجلد covers/ في مستودع obtiko-files، لا تحذفه). */
         coverImage: FILES_BASE + "covers/success-visa-part3-cover.png"
     }
 

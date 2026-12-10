@@ -13,16 +13,7 @@
 (function () {
 'use strict';
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBgh1JW8IepmDe78jko33mnvaAU2af3-fw",
-  authDomain: "bacorbit-c5d67.firebaseapp.com",
-  databaseURL: "https://bacorbit-c5d67-default-rtdb.firebaseio.com",
-  projectId: "bacorbit-c5d67",
-  storageBucket: "bacorbit-c5d67.firebasestorage.app",
-  messagingSenderId: "1047289657770",
-  appId: "1:1047289657770:web:2d814fcde45978b17493d3",
-  measurementId: "G-4J629GND42"
-};
+/* إعدادات Firebase وهوية المستخدم في firebase-shared.js (مكان واحد لكل الموقع) */
 
 /* بنية الشعب والمواد: المواد المتاحة للرفع هي الرياضيات والفيزياء والعلوم الطبيعية
    فقط (بنفس تسميات صفحات الشعب)، لكل الشعب المفعّلة. */
@@ -168,21 +159,7 @@ async function submitFile(){
   }
 }
 
-async function genName(){
-  for(let i=0;i<8;i++){
-    const n = 'التلميذ' + (1000 + Math.floor(Math.random()*9000));
-    const q = await db.collection('users').where('name','==',n).limit(1).get();
-    if(q.empty) return n;
-  }
-  return 'التلميذ' + String(Date.now()).slice(-6);
-}
-
 async function boot(){
-  firebase.initializeApp(firebaseConfig);
-  const auth = firebase.auth();
-  db = firebase.firestore();
-  storage = firebase.storage();
-
   populateBranches();
 
   $('#afBranch').addEventListener('change', () => populateSubjects($('#afBranch').value));
@@ -193,17 +170,9 @@ async function boot(){
   $('#afSubmitBtn').addEventListener('click', submitFile);
 
   try{
-    let user = auth.currentUser;
-    if(!user) user = (await auth.signInAnonymously()).user;
-
-    const uRef = db.collection('users').doc(user.uid);
-    let snap = await uRef.get();
-    if(!snap.exists){
-      const name = await genName();
-      await uRef.set({ name, banned:false, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-      snap = await uRef.get();
-    }
-    me = { uid: user.uid, name: snap.data().name };
+    const ctx = await BacFirebase.ready({ storage: true });
+    db = ctx.db; storage = ctx.storage;
+    me = { uid: ctx.me.uid, name: ctx.me.name };
 
     if (window.BacNotifications) {
       window.BacNotifications.init({ db: db, me: me, firebase: firebase });

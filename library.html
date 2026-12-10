@@ -166,83 +166,7 @@ html[data-theme="light"] .lib-chip.active .lib-chip-count{background:rgba(0,0,0,
   display:none;text-align:center;color:var(--footer-text);padding:60px 20px;font-size:15.5px;line-height:1.9;
 }
 
-/* ---- عارض القراءة ---- */
-.pdf-reader-overlay{
-  position:fixed;inset:0;z-index:10500;display:none;
-  align-items:center;justify-content:center;background:rgba(0,0,0,.85);padding:18px;
-}
-.pdf-reader-overlay.open{display:flex}
-
-.pdf-reader-inner{
-  width:100%;height:100%;max-width:1000px;
-  background:var(--card-bg);border:2px solid var(--border);border-radius:16px;
-  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);
-}
-
-.pdf-reader-bar{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:12px 16px;border-bottom:1px solid var(--empty-border);flex-shrink:0;
-}
-.pdf-reader-title{
-  color:var(--text);font-weight:bold;font-size:14px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;
-}
-.pdf-reader-bar-actions{display:flex;gap:8px;flex-shrink:0}
-.pdf-reader-btn{
-  width:36px;height:36px;border-radius:10px;border:1.5px solid var(--accent);
-  background:var(--bg);color:var(--accent);font-size:15px;cursor:pointer;font-family:inherit;
-  display:flex;align-items:center;justify-content:center;transition:background-color .2s ease;
-}
-.pdf-reader-btn:hover{background:var(--accent-glow)}
-.pdf-reader-close{border-color:var(--danger);color:var(--danger)}
-.pdf-reader-close:hover{background:var(--danger-bg)}
-
-.pdf-reader-frame{
-  flex:1;width:100%;background:#525659;
-  overflow-y:auto;overflow-x:hidden;
-  display:flex;flex-direction:column;align-items:center;gap:16px;
-  padding:18px 14px 40px;
-  -webkit-overflow-scrolling:touch;
-  scroll-behavior:smooth;
-}
-
-.pdf-page-wrap{
-  position:relative;
-  max-width:100%;
-  box-shadow:0 6px 22px rgba(0,0,0,.35);
-  background:#fff;
-  line-height:0;
-}
-
-.pdf-page-canvas{
-  display:block;
-  max-width:100%;
-  height:auto;
-}
-
-.pdf-page-num{
-  position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
-  background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:bold;
-  padding:2px 9px;border-radius:999px;pointer-events:none;
-}
-
-.pdf-reader-status{
-  color:#e9e9e9;text-align:center;padding:60px 24px;font-size:15px;line-height:1.9;
-}
-
-.pdf-reader-status .pdf-status-spinner{
-  width:34px;height:34px;margin:0 auto 16px;border-radius:50%;
-  border:3px solid rgba(255,255,255,.25);border-top-color:#fff;
-  animation:pdfSpin .8s linear infinite;
-}
-
-@keyframes pdfSpin{ to{ transform:rotate(360deg); } }
-
-.pdf-reader-status.pdf-reader-error{ color:#ffb3b3; }
-
 @media (max-width:640px){
-  .pdf-reader-inner{border-radius:0}
-  .pdf-reader-overlay{padding:0}
   .library-wrap{padding:10px 14px 50px}
   .library-controls{padding:16px 14px}
   .book-actions{flex-wrap:wrap}
@@ -321,15 +245,12 @@ html .library-grid > .book-card{animation:bacFadeIn .25s ease backwards;animatio
 
 </div>
 
-<a href="index.html" class="back">⬅ العودة إلى الصفحة الرئيسية</a>
-
 <footer>
 © 2026 Obtiko
 </footer>
 
 <script src="library-books.js"></script>
 <!-- أغلفة جاهزة يولّدها make_covers.py (ملف اختياري، يُنشأ تلقائيًا) -->
-<script src="library-covers.js"></script>
 <script src="library.js"></script>
 
 </body>

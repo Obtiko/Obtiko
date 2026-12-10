@@ -1,12 +1,24 @@
 /* ============================================================
    Obtiko — firebase-shared.js
-   تحميل كسول (lazy) لمكتبات Firebase (نفس مشروع bacorbit-c5d67
-   المستخدم في بقية الموقع)، وتوفير هوية Anonymous Auth موحّدة —
-   نفس هوية المنتدى تمامًا (نفس المتصفح ⇐ نفس UID) — لأي صفحة تحتاج
-   ميزات Firebase خارج صفحات المنتدى/لوحة الإدارة/رفع الملخص التي
-   تُدير اتصالها الخاص بالفعل (انظر script.js → pageManagesOwnFirebase).
+   المكان الوحيد في الموقع الذي يحتوي على:
+     1) إعدادات Firebase (نفس مشروع bacorbit-c5d67).
+     2) تحميل مكتبات Firebase الناقصة فقط (تحميل كسول).
+     3) هوية المستخدم (Anonymous Auth + وثيقة users/{uid} + توليد الاسم العشوائي).
+        نفس الهوية في المنتدى ورفع الملخصات وإضافة الملفات والدراسة لاحقًا
+        (نفس المتصفح ⇐ نفس UID).
+     4) مستمع Firestore مشترك (subscribe): بدل أن تفتح الإشعارات والدراسة لاحقًا
+        وصفحة «الدراسة لاحقًا» كلٌّ مستمعًا منفصلًا لنفس المجموعة، يُفتح مستمع واحد
+        فقط ويتقاسمه الجميع (ويُغلق تلقائيًا عند انتهاء آخر مشترك).
 
-   لا يُحمَّل أي شيء فعليًا إلا عند استدعاء window.BacFirebase.ready().
+   الاستعمال:
+     BacFirebase.ready()                  → Promise<{firebase, auth, db, me}>
+     BacFirebase.ready({storage:true})    → نفس ما سبق + ctx.storage
+     BacFirebase.subscribe(name, ctx, onNext, onError) → دالة لإلغاء الاشتراك
+         name: 'savedLessons' أو 'notifications' (مستندات المستخدم الحالي فقط)
+
+   لا يُحمَّل أي شيء فعليًا إلا عند أول استدعاء لـ ready().
+   صفحات المنتدى/رفع الملخص/إضافة ملفات/الدراسة لاحقًا تحمّل مكتبات Firebase
+   بوسوم <script> خاصة بها؛ هذا الملف يكتشف ذلك ولا يحمّل شيئًا مرتين.
    ============================================================ */
 (function () {
 'use strict';
@@ -25,6 +37,7 @@ var firebaseConfig = {
 
 var CDN = "https://www.gstatic.com/firebasejs/10.12.2/";
 var readyPromise = null;
+var storagePromise = null;
 
 function loadScript(src) {
   return new Promise(function (resolve, reject) {
@@ -43,8 +56,19 @@ function loadScript(src) {
   });
 }
 
-/* نفس منطق توليد الأسماء العشوائية المستخدم في المنتدى (chat.html)
-   وصفحة رفع الملخص، حفاظًا على نفس أسلوب الأسماء عبر كل الموقع. */
+/* يحمّل فقط الوحدات الناقصة (app / auth / firestore) */
+function ensureSdk() {
+  var p = Promise.resolve();
+  if (typeof firebase === 'undefined') p = loadScript(CDN + 'firebase-app-compat.js');
+  return p.then(function () {
+    var jobs = [];
+    if (typeof firebase.auth !== 'function') jobs.push(loadScript(CDN + 'firebase-auth-compat.js'));
+    if (typeof firebase.firestore !== 'function') jobs.push(loadScript(CDN + 'firebase-firestore-compat.js'));
+    return Promise.all(jobs);
+  });
+}
+
+/* توليد الاسم العشوائي «التلميذ1234» (كان مكررًا في أربعة أماكن) */
 function genName(db) {
   function attempt(i) {
     var n = 'التلميذ' + (1000 + Math.floor(Math.random() * 9000));
@@ -59,14 +83,7 @@ function genName(db) {
 
 function boot() {
   if (readyPromise) return readyPromise;
-  readyPromise = Promise.resolve()
-    .then(function () {
-      if (typeof firebase !== 'undefined') return;
-      return loadScript(CDN + 'firebase-app-compat.js')
-        .then(function () {
-          return Promise.all([loadScript(CDN + 'firebase-auth-compat.js'), loadScript(CDN + 'firebase-firestore-compat.js')]);
-        });
-    })
+  readyPromise = ensureSdk()
     .then(function () {
       if (!firebase.apps || !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
@@ -105,5 +122,73 @@ function boot() {
   return readyPromise;
 }
 
-window.BacFirebase = { ready: boot };
+/* Storage يُحمَّل فقط للصفحات التي ترفع ملفات (المنتدى، رفع الملخص، إضافة ملفات) */
+function ensureStorage() {
+  if (storagePromise) return storagePromise;
+  storagePromise = Promise.resolve()
+    .then(function () {
+      if (typeof firebase.storage === 'function') return;
+      return loadScript(CDN + 'firebase-storage-compat.js');
+    })
+    .then(function () { return firebase.storage(); })
+    .catch(function (err) { storagePromise = null; throw err; });
+  return storagePromise;
+}
+
+function ready(opts) {
+  return boot().then(function (ctx) {
+    if (!(opts && opts.storage)) return ctx;
+    return ensureStorage().then(function (st) { ctx.storage = st; return ctx; });
+  });
+}
+
+/* ═══════════ المستمع المشترك ═══════════
+   مستمع Firestore واحد لكل (مجموعة + مستخدم). كل مشترك جديد يستلم فورًا آخر لقطة
+   وصلت (إن وُجدت) ثم كل تحديث لاحق. عند إلغاء آخر مشترك يُغلَق المستمع. */
+var feeds = {};
+
+function buildQuery(name, ctx) {
+  var q = ctx.db.collection(name).where('uid', '==', ctx.me.uid);
+  if (name === 'notifications') q = q.limit(100);
+  return q;
+}
+
+function subscribe(name, ctx, onNext, onError) {
+  if (!ctx || !ctx.db || !ctx.me) return function () {};
+  var key = name + '|' + ctx.me.uid;
+  var feed = feeds[key];
+
+  if (!feed) {
+    feed = feeds[key] = { subs: [], last: null, has: false, unsub: null };
+    var f = feed;
+    f.unsub = buildQuery(name, ctx).onSnapshot(function (snap) {
+      f.last = snap; f.has = true;
+      f.subs.slice().forEach(function (s) { s.next(snap); });
+    }, function (err) {
+      /* المستمع مات: نُبلغ الجميع ونحذفه ليتمكن أي اشتراك لاحق من البدء من جديد */
+      if (feeds[key] === f) delete feeds[key];
+      f.subs.slice().forEach(function (s) { if (s.error) s.error(err); });
+    });
+  }
+
+  var sub = { next: onNext, error: onError };
+  feed.subs.push(sub);
+  if (feed.has) {
+    var f2 = feed;
+    Promise.resolve().then(function () { if (f2.subs.indexOf(sub) !== -1) onNext(f2.last); });
+  }
+
+  return function unsubscribe() {
+    var f3 = feeds[key];
+    if (!f3) return;
+    var i = f3.subs.indexOf(sub);
+    if (i !== -1) f3.subs.splice(i, 1);
+    if (!f3.subs.length) {
+      try { f3.unsub(); } catch (e) {}
+      delete feeds[key];
+    }
+  };
+}
+
+window.BacFirebase = { config: firebaseConfig, ready: ready, subscribe: subscribe };
 })();

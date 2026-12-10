@@ -548,8 +548,13 @@ function runRemindersOnce(docs) {
 
 /* مستمع واحد لكل عناصر المستخدم: يُحدّث حالة الزر ويُنتج التذكيرات (بلا فهارس مركّبة) */
 function startListener() {
-  ctxRef.db.collection('savedLessons').where('uid', '==', ctxRef.me.uid)
-    .onSnapshot(function (qs) {
+  /* مستمع مشترك مع notifications.js (firebase-shared.js)؛ احتياطيًا نفس الاستعلام القديم */
+  var listen = (window.BacFirebase && window.BacFirebase.subscribe)
+    ? function (next, error) { return window.BacFirebase.subscribe('savedLessons', ctxRef, next, error); }
+    : function (next, error) {
+        return ctxRef.db.collection('savedLessons').where('uid', '==', ctxRef.me.uid).onSnapshot(next, error);
+      };
+  listen(function (qs) {
       saved.clear();
       qs.forEach(function (doc) { saved.set(doc.id, doc.data()); });
       refreshButton();
