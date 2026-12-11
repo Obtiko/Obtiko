@@ -1919,8 +1919,8 @@
       '.bac-pc-fab:hover{transform:translateY(-3px) scale(1.04)}.bac-pc-fab:active{transform:scale(.94)}' +
       '.bac-pc-fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
       '#bacPcRoot{position:fixed;inset:0;z-index:10590;pointer-events:none}' +
-      '#bacPcRoot #bscPanelX,#bacPcRoot #bscPanel{pointer-events:auto}' +
-      '#bscPanelX .k-sh2{background:linear-gradient(#ffd24d,#d9a91c);color:#2b2000}' +
+      '#bacPcRoot #bscPanel{pointer-events:auto}' +
+      '#bscPanel .k-sh2{background:linear-gradient(#ffd24d,#d9a91c);color:#2b2000}' +
       '@media(max-width:480px){.bac-pc-fab{width:48px;padding:0;justify-content:center;left:12px;bottom:72px}.bac-pc-fab span{display:none}}';
     document.head.appendChild(st);
 
@@ -1941,16 +1941,13 @@ window.addEventListener('bac-reader-change', function () {
   btn.style.display = on ? '' : 'none';
   if (!on) {
     try { if (window.BacSciCalc) window.BacSciCalc.close(); } catch (e) {}
-    try { if (window.BacSciCalcX) window.BacSciCalcX.close(); } catch (e) {}
   }
  });
 
     on(btn, 'click', function () {
-  var file = isMath ? 'sci-calc.js' : 'sci-calc-x.js';
-  var api = isMath ? 'BacSciCalc' : 'BacSciCalcX';
-  loadScriptTag(siblingUrl(file)).then(function () {
-    window[api].toggle(root);
-  }).catch(function (e) { console.warn('[Obtiko] تعذّر تحميل ' + file, e); });
+  loadScriptTag(siblingUrl('sci-calc.js')).then(function () {
+    window.BacSciCalc.toggle(root, { showPow10: !isMath });
+  }).catch(function (e) { console.warn('[Obtiko] تعذّر تحميل sci-calc.js', e); });
   });
   }
 

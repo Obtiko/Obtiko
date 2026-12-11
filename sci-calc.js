@@ -38,7 +38,8 @@ const CSS = `
 § .l.ri{font-size:.5em;align-self:flex-start;min-width:1.1em;min-height:1.1em;padding:1px 3px;margin-right:-.15em;border:1px dashed transparent;justify-content:center}
 § .l.ri.e{border-color:rgba(16,21,15,.45)}
 § .l.ri.act{border:1px solid #10150f;background:rgba(255,255,255,.45)}
-§ .sc-fk,§ .sc-nk{display:grid;gap:6px}
+§ .sc-fk,§ .sc-nk,§ .sc-xk{display:grid;gap:6px}
+§ .sc-xk{grid-template-columns:repeat(2,1fr);margin-bottom:10px}
 § .sc-fk{grid-template-columns:repeat(6,1fr);margin-bottom:10px}
 § .sc-nk{grid-template-columns:repeat(5,1fr)}
 § .k{position:relative;height:40px;padding:11px 0 0;border:0;border-radius:9px;font:700 14px Arial,sans-serif;cursor:pointer;color:#f2f4f5;background:linear-gradient(#4a5258,#363c41);box-shadow:0 3px 0 #15181a,0 4px 6px rgba(0,0,0,.4);transition:transform .08s ease,box-shadow .08s ease,filter .2s;touch-action:manipulation}
@@ -428,7 +429,7 @@ function putAbs() { const a = mkComp('abs', 1, 0); insertNode(a); cur.list = a.s
 function putFn(name) { insertNode(mkNode('fn', name)); }
 
 function resetExpr() { expr = mkList(null); cur = { list: expr, idx: 0 }; }
-const BIN = { '+':1, '-':1, '*':1, '/':1, pow:1, sq:1, cube:1, inv:1, pct:1, fact:1, ncr:1, npr:1 };
+const BIN = { x10p3:1, x10m3:1, '+':1, '-':1, '*':1, '/':1, pow:1, sq:1, cube:1, inv:1, pct:1, fact:1, ncr:1, npr:1 };
 function edit(a, fn) {
   if (afterEval) {
     resetExpr(); if (BIN[a]) ch('Ans');
@@ -466,6 +467,8 @@ function act(a) {
       mem += (a === 'mplus' ? 1 : -1) * v; saveState(); render(); return;
     }
     case 'mc': mem = 0; saveState(); render(); return;
+    case 'x10p3': edit(a, () => { ch('×'); ch('1'); ch('0'); putSup(['3'], true); }); return;
+    case 'x10m3': edit(a, () => { ch('×'); ch('1'); ch('0'); putSup(['−', '3'], true); }); return;
     case 'frac': edit(a, putFrac); return;
     case 'sqrt': edit(a, () => putRoot(false)); return;
     case 'sqrtn': edit(a, () => putRoot(true)); return;
@@ -534,6 +537,7 @@ const FK = [
   [['sin','sin','sin⁻¹','asin',''],['cos','cos','cos⁻¹','acos',''],['tan','tan','tan⁻¹','atan',''],['log','log','10ˣ','exp10',''],['ln','ln','eˣ','expe',''],['π','pi','','','']],
   [['(','(','','',''],[')',')','','',''],['%','pct','','',''],['n!','fact','','',''],['nCr','ncr','nPr','npr',''],['e','e','','','']]
 ];
+const XK = [['×10³','x10p3','','','k-sh2'],['×10⁻³','x10m3','','','k-sh2']];
 const NK = [
   [['7','7','num'],['8','8','num'],['9','9','num'],['DEL','del','del'],['AC','ac','del']],
   [['4','4','num'],['5','5','num'],['6','6','num'],['×','*','op'],['÷','/','op']],
@@ -553,12 +557,19 @@ function onKey(e) {
   if (/^[0-9]$/.test(e.key)) a = e.key; else if (KEYMAP[e.key]) a = KEYMAP[e.key];
   if (a) { e.preventDefault(); e.stopPropagation(); act(a); }
 }
-function build(root) {
+function build(root, opts) {
   const st = document.createElement('style'); st.textContent = CSS.replace(/§/g, '#bscPanel'); document.head.appendChild(st);
   panel = document.createElement('div'); panel.id = 'bscPanel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'الآلة الحاسبة العلمية');
   panel.innerHTML = PANEL; root.appendChild(panel);
   exprEl = panel.querySelector('#scExpr'); resEl = panel.querySelector('#scRes'); hintEl = panel.querySelector('#scHint');
   panel.querySelector('#scFk').innerHTML = FK.map(r => r.map(x => keyHTML(x[0], x[1], x[2], x[3], x[4], false)).join('')).join('');
+  /* مفتاحا ×10³ و×10⁻³: يُضافان عند أول بناء للوحة فقط وفي صفحات الفيزياء فقط (opts.showPow10) */
+  if (opts && opts.showPow10) {
+    const xk = document.createElement('div');
+    xk.className = 'sc-xk'; xk.id = 'scXk';
+    xk.innerHTML = XK.map(x => keyHTML(x[0], x[1], x[2], x[3], x[4], false)).join('');
+    panel.querySelector('#scNk').parentNode.insertBefore(xk, panel.querySelector('#scNk'));
+  }
   panel.querySelector('#scNk').innerHTML = NK.map(r => r.map(x => x.length === 5 ? keyHTML(x[0], x[1], x[3], x[4], 'k-fn', true) : keyHTML(x[0], x[1], '', '', 'k-' + x[2], true)).join('')).join('');
   panel.addEventListener('click', e => {
     const b = e.target.closest('.k');
@@ -577,10 +588,10 @@ function build(root) {
   document.addEventListener('keydown', onKey, true);
   loadState();
 }
-function openCalc(root) { if (!panel) build(root); else if (panel.parentNode !== root) root.appendChild(panel); panel.classList.add('open'); isOpen = true; render(); }
+function openCalc(root, opts) { if (!panel) build(root, opts); else if (panel.parentNode !== root) root.appendChild(panel); panel.classList.add('open'); isOpen = true; render(); }
 function closeCalc() { if (panel) panel.classList.remove('open'); isOpen = false; }
 window.BacSciCalc = {
-  toggle: function (root) { if (isOpen) closeCalc(); else openCalc(root); },
+  toggle: function (root, opts) { if (isOpen) closeCalc(); else openCalc(root, opts); },
   close: closeCalc,
   isOpen: function () { return isOpen; }
 };

@@ -423,9 +423,17 @@ const LC={
 };
 
 /* ═══════════ 4) العرض ═══════════ */
+/* أمان: لا يُعرض رابط مرفق إلا إن كان من Firebase Storage (يُفحص النص الخام قبل esc()).
+   في الوضع التجريبي المحلي فقط تُقبل روابط data: لأن upload ترجعها هناك. */
+function isSafeAttUrl(u){
+  if(typeof u!=='string') return false;
+  if(u.indexOf('https://firebasestorage.googleapis.com/')===0) return true;
+  return MODE==='local' && u.indexOf('data:')===0;
+}
 function attachmentsHTML(list){
   let h='';
   (list||[]).forEach(a=>{
+    if(!a || !isSafeAttUrl(a.url)) return;
     if(a.kind==='image'){
       h+='<a class="attachment-image-link" href="'+esc(a.url)+'" target="_blank" rel="noopener">'
         +'<img class="post-img" src="'+esc(a.url)+'" alt="صورة مرفقة" loading="lazy"></a>';

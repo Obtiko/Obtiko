@@ -18,17 +18,6 @@
 (function () {
 'use strict';
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBgh1JW8IepmDe78jko33mnvaAU2af3-fw",
-  authDomain: "bacorbit-c5d67.firebaseapp.com",
-  databaseURL: "https://bacorbit-c5d67-default-rtdb.firebaseio.com",
-  projectId: "bacorbit-c5d67",
-  storageBucket: "bacorbit-c5d67.firebasestorage.app",
-  messagingSenderId: "1047289657770",
-  appId: "1:1047289657770:web:2d814fcde45978b17493d3",
-  measurementId: "G-4J629GND42"
-};
-
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
              .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -597,7 +586,8 @@ function initListeners(){
 
 /* ═══════════ الإقلاع ═══════════ */
 function boot(){
-  firebase.initializeApp(firebaseConfig);
+  /* الإعداد من firebase-shared.js (مكان واحد). لا نستدعي BacFirebase.ready() هنا لأنها تفتح دخولًا مجهولًا يتعارض مع دخول الأدمن */
+  firebase.initializeApp(window.BacFirebase.config);
   auth = firebase.auth();
   db = firebase.firestore();
 

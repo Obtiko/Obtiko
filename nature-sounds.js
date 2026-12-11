@@ -9,7 +9,8 @@
 'use strict';
 if (window.BacNatureSounds) return;
 
-var BASE = (typeof window.FILES_BASE === 'string' && window.FILES_BASE) ? window.FILES_BASE : 'https://obtiko.github.io/obtiko-files/';
+/* الأصوات في مستودع مستقل (obtiko-sounds) حتى لا تتأثر بحجم مستودع الكتب */
+var BASE = 'https://obtiko.github.io/obtiko-sounds/';
 var VOL_KEY = 'obtiko_nature_volume';
 
 /* ---------- رسومات بسيطة (40×40) ---------- */
@@ -220,7 +221,10 @@ function makeAudio(s) {
       a._i++;
       a.src = fileUrl(s.files[a._i]);
       a.load();
-      if (cur === s.id) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+      if (cur === s.id) {
+        var p = a.play();
+        if (p && p.then) p.then(function () { if (cur === s.id) fade(s.id, vol, 700); }).catch(function () {});
+      }
       return;
     }
     var code = a.error ? a.error.code : '?';
@@ -248,7 +252,7 @@ function toggleSound(id) {
     p.then(function () { if (cur === id) fade(id, vol, 700); })
      .catch(function (err) {
        if (!audios[id]) return; /* سيتولاه معالج الخطأ */
-       if (err && err.name === 'AbortError') return;
+       if (err && (err.name === 'AbortError' || err.name === 'NotSupportedError')) return;
        if (card) card.classList.remove('load');
        if (cur === id) { cur = null; mark(); }
        showErr('تعذّر تشغيل الصوت (' + esc(err && err.name || 'خطأ') + '). جرّب مرة أخرى.');
@@ -320,5 +324,5 @@ function resume() {
  setInterval(saveState, 1000);
  window.addEventListener('pagehide', saveState);
 
- window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll };
+ window.BacNatureSounds = { toggle: toggle, open: openPanel, close: close, stop: stopAll, resume: resume, isPlaying: function () { return !!cur; } };
 })();

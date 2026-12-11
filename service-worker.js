@@ -5,7 +5,10 @@
    (لا يخزن أي صفحات دروس أو ملفات PDF لتفادي استهلاك المساحة).
    ============================================================ */
 
-var CACHE_NAME = 'obtiko-shell-v2';
+/* رقم الإصدار يأتي من رابط التسجيل (service-worker.js?v=رقم) الذي يبنيه script.js
+   من المتغير BAC_VER — هو المكان الوحيد الذي يُغيَّر فيه الرقم. */
+var APP_VER = (new URLSearchParams(self.location.search)).get('v') || '0';
+var CACHE_NAME = 'obtiko-shell-v' + APP_VER;
 var CORE_ASSETS = [
     './',
     './index.html',
