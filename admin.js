@@ -26,6 +26,7 @@ let db = null, auth = null, meUid = null;
 let postsData = [];
 let summariesData = [];
 let usersCount = 0;
+let loginError = ''; /* تبقى رسالة الخطأ ظاهرة بعد تسجيل الخروج التلقائي */
 
 /* ═══════════ أدوات عامة ═══════════ */
 /* لا يُعرض رابط الملف للأدمن إلا إذا كان رابط Firebase Storage الحقيقي لمشروعنا.
@@ -77,12 +78,13 @@ async function handleLogin(){
   btn.disabled = true; const oldText = btn.textContent; btn.textContent = 'جارٍ الدخول…';
 
   try{
+    loginError = '';
     await auth.signInWithEmailAndPassword(email, pass);
     /* لا شيء آخر هنا — onAuthStateChanged سيتولى التحقق من صلاحية الأدمن والتنقل */
   }catch(err){
     let msg = 'تعذّر تسجيل الدخول. تحقق من البريد وكلمة المرور.';
     if(err && err.code === 'auth/too-many-requests') msg = 'محاولات كثيرة جدًا، حاول لاحقًا.';
-    showLogin(msg);
+    showLogin(msg + ' (' + ((err && err.code) || (err && err.message) || 'unknown') + ')');
   }finally{
     btn.disabled = false; btn.textContent = oldText;
   }
@@ -95,15 +97,17 @@ async function checkIsAdminAndEnter(user){
       meUid = user.uid;
       showDashboard(user.email);
     }else{
-      showLogin('هذا الحساب مسجّل دخول بنجاح لكنه لا يملك صلاحية الوصول إلى لوحة الإدارة.');
+      loginError = 'البريد وكلمة المرور صحيحان، لكن لا توجد وثيقة لهذا الحساب في مجموعة admins. معرّف الحساب (UID): ' + user.uid;
       await auth.signOut();
+      showLogin(loginError);
     }
   }catch(err){
     /* فشل قراءة مجموعة admins يعني غالبًا أن Security Rules ترفض القراءة لهذا
        المستخدم — وهذا هو السلوك الصحيح والمتوقع لأي حساب غير مُصرَّح له. */
     console.error(err);
-    showLogin('تعذّر التحقق من صلاحيات الحساب. إن كنت متأكدًا أنك الأدمن، تأكد من إضافة UID داخل مجموعة admins في Firestore.');
+    loginError = 'البريد وكلمة المرور صحيحان، لكن تعذّرت قراءة مجموعة admins (' + (err.code || err.message) + '). معرّف الحساب (UID): ' + user.uid;
     await auth.signOut();
+    showLogin(loginError);
   }
 }
 
@@ -604,7 +608,7 @@ function boot(){
     if(user && !user.isAnonymous){
       checkIsAdminAndEnter(user);
     } else {
-      showLogin();
+      showLogin(loginError);
     }
   });
 }
