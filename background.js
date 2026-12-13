@@ -155,6 +155,22 @@ function inject() {
   wrap.setAttribute('aria-hidden', 'true');
   wrap.innerHTML = corner('tl', 'gA', 'blue') + corner('br', 'gB', 'orange') + ICONS;
   document.body.insertBefore(wrap, document.body.firstChild);
+  freezeOnPhone(wrap);
+}
+
+/* الهاتف فقط: تجميد حركة SMIL (animateMotion) التي لا يوقفها CSS؛ الحاسوب بلا أي تغيير */
+function freezeOnPhone(wrap) {
+  if (typeof window.matchMedia !== 'function') return;
+  var mq = window.matchMedia('(max-width: 820px)');
+  var sv = wrap.querySelector('svg.icons');
+  if (!sv || typeof sv.pauseAnimations !== 'function') return;
+  function apply(initial) {
+    if (mq.matches) sv.pauseAnimations();
+    else if (!initial) sv.unpauseAnimations();
+  }
+  apply(true);
+  if (mq.addEventListener) mq.addEventListener('change', function () { apply(false); });
+  else if (mq.addListener) mq.addListener(function () { apply(false); });
 }
 
 function boot() {

@@ -295,12 +295,25 @@ function scan(root) {
 function start() {
   injectCss();
   var root = document.documentElement;
+  /* ب-3: تجميع التغييرات ومعالجتها مرة لكل إطار (نفس منطق replaceText وscan) */
+  var queue = [], qRaf = 0;
+  function flush() {
+    qRaf = 0;
+    var items = queue; queue = [];
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].c) replaceText(items[k].n); else scan(items[k].n);
+    }
+  }
   var mo = new MutationObserver(function (list) {
     for (var i = 0; i < list.length; i++) {
       var mu = list[i];
-      if (mu.type === 'characterData') { replaceText(mu.target); continue; }
-      for (var j = 0; j < mu.addedNodes.length; j++) scan(mu.addedNodes[j]);
+      if (mu.type === 'characterData') { queue.push({ n: mu.target, c: 1 }); continue; }
+      for (var j = 0; j < mu.addedNodes.length; j++) queue.push({ n: mu.addedNodes[j], c: 0 });
     }
+    if (qRaf || !queue.length) return;
+    /* التبويب المخفي لا ينفّذ rAF: نعالج فورًا */
+    if (document.hidden || typeof requestAnimationFrame !== 'function') flush();
+    else qRaf = requestAnimationFrame(flush);
   });
   mo.observe(root, { childList: true, subtree: true, characterData: true });
 

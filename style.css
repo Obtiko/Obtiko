@@ -2689,6 +2689,40 @@ button, a { -webkit-tap-highlight-color: transparent; }
   }
 }
 
+/* أ-2: الهاتف فقط — مدة دخول أقصر (التأخير لا يتغير هنا؛ يُحسب في script.js) */
+@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+  .score-bar,
+  .progress-track,
+  .branch-tabs,
+  .calc-card,
+  .library-controls,
+  .guidance-section-head,
+  .tips-list,
+  .policy-card,
+  .ss-card,
+  .af-card,
+  .ss-mine,
+  .af-mine,
+  .new-post,
+  .download-all-section,
+  .teacher-group-title,
+  .bac-countdown-section,
+  .branches > *,
+  .subjects > *,
+  .lessons > .lesson,
+  .library-grid > .book-card,
+  .resource-grid > *,
+  .teacher-grid > *,
+  .im-units > *,
+  .ii-units > *,
+  .ip-units > *,
+  .is-units > *,
+  .pe-units > *,
+  #slList > * {
+      animation-duration: 0.5s;
+  }
+}
+
 /* ---------- 25. فتح/إغلاق بطاقات المواد + حركة الضغط ----------
    - فتح/إغلاق المحتوى يُحرَّك بالارتفاع من script.js (initCardAccordion)،
      لذلك أُلغي أنيميشن الفتح القديم حتى لا يتداخل معه.
