@@ -215,7 +215,6 @@
   applyStoredTheme();
   safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
   safeRun(injectDesignCss, 'طبقات التصميم');
-  safeRun(initEntryWillChange, 'will-change أثناء أنيميشن الدخول');
   /* وعود التحميل الأساسية: لا تُكشف الصفحة إلا بعد اكتمالها (انظر bacRevealWhenReady) */
   var bacPending = [];
   safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {})); }, 'أيقونات بدل الإيموجي');
@@ -231,7 +230,7 @@
       window.requestAnimationFrame(function () { window.requestAnimationFrame(bacReveal); });
     }
     Promise.all(bacPending).then(go, go);
-    setTimeout(go, 1500);
+    setTimeout(go, 900);
   }
 
   /* صفحات الدروس (L_*): يُفتح القارئ مباشرة، فنخفي قائمة الصور القديمة من البداية
@@ -653,8 +652,7 @@
   /* صفحات الشعب (بطاقات المواد): عند الرجوع إليها من محتوى فُتح منها نعيد البطاقة
      المفتوحة وموضع التمرير كما كانا. */
   function initBranchStateMemory() {
-    var cards = qsa('.subjects .card').filter(function (c) { return c.querySelector('.subject-content'); })
-      .sort(function (a, b) { return (a.dataset.bacIdx || 0) - (b.dataset.bacIdx || 0); });
+    var cards = qsa('.subjects > .card').filter(function (c) { return c.querySelector('.subject-content'); });
     if (!cards.length) return;
     var KEY = 'obtiko_subjects_state:' + location.pathname;
     var savedByClick = false;
@@ -1586,6 +1584,7 @@
     bacSetInitialFlip(secsUnit, initialParts.secs);
 
     var timer = setInterval(function () {
+      if (document.hidden) return; /* لا عمل والتبويب مخفي */
       var parts = bacComputeCountdownParts();
       if (!parts) { clearInterval(timer); bacShowCountdownFinished(wrap); return; }
       bacUpdateFlipUnit(daysUnit, parts.days);
@@ -1798,14 +1797,9 @@
     function blocked() {
       return navigating || disabled() || document.body.style.overflow === 'hidden';
     }
-    /* ب-1: قراءة الموضع مرة واحدة لكل إطار على الأكثر */
-    var bottomState = null, bottomRaf = 0;
     function atBottom() {
-      if (bottomState !== null) return bottomState;
       var d = document.documentElement;
-      bottomState = (window.scrollY || d.scrollTop || 0) + window.innerHeight >= d.scrollHeight - 3;
-      if (!bottomRaf) bottomRaf = window.requestAnimationFrame(function () { bottomRaf = 0; bottomState = null; });
-      return bottomState;
+      return (window.scrollY || d.scrollTop || 0) + window.innerHeight >= d.scrollHeight - 3;
     }
     function target() {
       var saved = bacLoadSavedBranch();
@@ -1862,7 +1856,6 @@
     }, { passive: true });
 
     on(window, 'scroll', function () {
-      bottomState = null; /* حدث scroll يعني تغيّر الموضع: قراءة جديدة (مرة لكل إطار كحد أقصى) */
       if (!atBottom()) { bottomSince = 0; if (progress > 0) reset(); }
       else if (!bottomSince) bottomSince = Date.now();
     }, { passive: true });
@@ -2077,22 +2070,6 @@ window.addEventListener('bac-reader-change', function () {
   function bacReducedMotion() {
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
-  function bacIsPhone() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 820px)').matches;
-  }
-
-  /* ب-4: will-change فقط أثناء حركة bacRise ثم يُزال عند انتهائها */
-  function initEntryWillChange() {
-    if (bacReducedMotion()) return;
-    function off(e) {
-      if (e.animationName === 'bacRise' && e.target && e.target.style) e.target.style.removeProperty('will-change');
-    }
-    document.addEventListener('animationstart', function (e) {
-      if (e.animationName === 'bacRise' && e.target && e.target.style) e.target.style.willChange = 'transform, opacity';
-    }, true);
-    document.addEventListener('animationend', off, true);
-    document.addEventListener('animationcancel', off, true);
-  }
 
   function bacStaggerContainer(container) {
     var kids = Array.prototype.filter.call(container.children, function (el) {
@@ -2101,9 +2078,8 @@ window.addEventListener('bac-reader-change', function () {
     if (!kids.length) return;
 
     var rtl = getComputedStyle(container).direction === 'rtl';
-    var phone = bacIsPhone();
-    var base = phone ? 0.08 : (container.classList.contains('library-grid') ? 0.28 : (container.id === 'slList' ? 0.12 : 0.45));
-    var ROW = phone ? 0.05 : 0.13, COL = phone ? 0.03 : 0.075;
+    var base = container.classList.contains('library-grid') ? 0.28 : (container.id === 'slList' ? 0.12 : 0.45);
+    var ROW = 0.13, COL = 0.075;
 
     var rows = [];
     kids.forEach(function (el) {
@@ -2132,148 +2108,60 @@ window.addEventListener('bac-reader-change', function () {
     containers.forEach(function (container) {
       bacStaggerContainer(container);
       if (typeof MutationObserver === 'function') {
-        var staggerRaf = 0;
-        new MutationObserver(function () {
-          if (staggerRaf) return;
-          staggerRaf = window.requestAnimationFrame(function () { staggerRaf = 0; bacStaggerContainer(container); });
-        }).observe(container, { childList: true });
+        new MutationObserver(function () { bacStaggerContainer(container); })
+          .observe(container, { childList: true });
       }
     });
   }
 
-  /* ---------------------------------------------------------
-     8ز-2. تخطيط أعمدة (masonry) لبطاقات المواد في صفحات الشعب
-     ------------------------------------------------------------
-     كل عمود مستقل: عند فتح بطاقة مادة لا ينزل إلا ما تحتها في عمودها،
-     فلا يبقى فراغ تحت البطاقات المجاورة. ترتيب البطاقات (يمين←يسار ثم
-     الصف التالي) يبقى كما هو عبر التوزيع الدوري على الأعمدة. */
-  function initSubjectsMasonry() {
-    var box = qs('.subjects');
-    if (!box || box.querySelector('.topic-card')) return;
-    var cards = qsa(':scope > .card', box);
-    if (!cards.some(function (c) { return c.querySelector('.subject-content'); })) return;
-    cards.forEach(function (c, i) { c.dataset.bacIdx = i; });
-
-    var cur = 0;
-    function count() { var w = window.innerWidth; return w >= 640 ? 3 : (w >= 340 ? 2 : 1); }
-    function build() {
-      var k = count();
-      if (k === cur) return;
-      cur = k;
-      box.classList.add('bac-masonry');
-      box.textContent = '';
-      var cols = [];
-      for (var i = 0; i < k; i++) {
-        var col = document.createElement('div');
-        col.className = 'bac-col';
-        cols.push(col);
-      }
-      cards.forEach(function (c, i) { cols[i % k].appendChild(c); });
-      cols.forEach(function (c) { box.appendChild(c); });
-    }
-    build();
-    var t;
-    on(window, 'resize', function () { clearTimeout(t); t = setTimeout(build, 150); });
-  }
-
   function initCardAccordion() {
-    if (!qs('.subjects .card .subject-content')) return;
-    var EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
-    var SHIFT = 8;           /* translateY من -8px إلى 0 */
-
-    function curTranslateY(el) {
-      var t = getComputedStyle(el).transform;
-      if (!t || t === 'none') return 0;
-      var m = t.match(/matrix\(([^)]+)\)/);
-      return m ? (parseFloat(m[1].split(',')[5]) || 0) : 0;
-    }
-    function stopAll(content) {
-      if (content._bacAnim) { try { content._bacAnim.cancel(); } catch (e) {} content._bacAnim = null; }
-      (content._bacMini || []).forEach(function (a) { try { a.cancel(); } catch (e) {} });
-      content._bacMini = [];
-    }
-    function cleanup(content) {
-      content.style.overflow = '';
-      content.style.willChange = '';
-    }
+    if (!qs('.subjects > .card .subject-content')) return;
+    var reduce = bacReducedMotion();
 
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('.mini-card')) return;                 /* الانتقال يبقى كما هو */
-      var card = t.closest('.subjects .card');
+      var card = t.closest('.subjects > .card');
       if (!card) return;
       var content = card.querySelector(':scope > .subject-content');
       if (!content) return;
 
       e.stopPropagation();                                  /* يمنع toggleContent المضمّن في الصفحة */
+      if (content._bacBusy) return;
 
-      var running = !!content._bacAnim;
-      var opening = running ? content._bacTarget !== 'open' : content.style.display !== 'block';
-
-      if (bacReducedMotion() || typeof content.animate !== 'function') {
-        stopAll(content); cleanup(content);
-        content._bacTarget = opening ? 'open' : 'closed';
-        content.style.display = opening ? 'block' : 'none';
+      var isOpen = content.style.display === 'block';
+      if (reduce || typeof content.animate !== 'function') {
+        content.style.display = isOpen ? 'none' : 'block';
         return;
       }
 
-      var phone = bacIsPhone();
-      var dur = opening ? (phone ? 320 : 460) : (phone ? 240 : 340);
-
-      /* الحالة الحالية الفعلية (إن كانت هناك حركة جارية نبدأ منها فلا قفزة) */
-      var fromH, fromMt, fromO, fromY;
-      if (running) {
-        var cs = getComputedStyle(content);
-        fromH = content.getBoundingClientRect().height;
-        fromMt = parseFloat(cs.marginTop) || 0;
-        fromO = parseFloat(cs.opacity); if (isNaN(fromO)) fromO = 1;
-        fromY = curTranslateY(content);
-        stopAll(content);
-      } else if (opening) {
-        content.style.display = 'block';
-      }
-
-      /* القياس الطبيعي مرة واحدة بعد إلغاء أي حركة */
-      var natH = content.getBoundingClientRect().height;
-      var natMt = parseFloat(getComputedStyle(content).marginTop) || 0;
-      if (!running) {
-        if (opening) { fromH = 0; fromMt = 0; fromO = 0; fromY = -SHIFT; }
-        else { fromH = natH; fromMt = natMt; fromO = 1; fromY = 0; }
-      }
-
-      var frames = opening
-        ? [{ height: fromH + 'px', marginTop: fromMt + 'px', opacity: fromO, transform: 'translateY(' + fromY + 'px)' },
-           { height: natH + 'px', marginTop: natMt + 'px', opacity: 1, transform: 'translateY(0px)' }]
-        : [{ height: fromH + 'px', marginTop: fromMt + 'px', opacity: fromO, transform: 'translateY(' + fromY + 'px)' },
-           { height: '0px', marginTop: '0px', opacity: 0, transform: 'translateY(' + (-SHIFT) + 'px)' }];
-
-      content.style.display = 'block';
+      var ease = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
+      content._bacBusy = true;
       content.style.overflow = 'hidden';
-      content.style.willChange = 'height, opacity, transform';
-      content._bacTarget = opening ? 'open' : 'closed';
 
-      var a = content.animate(frames, { duration: dur, easing: EASE, fill: opening ? 'none' : 'forwards' });
-      content._bacAnim = a;
-      a.onfinish = function () {
-        if (content._bacAnim !== a) return;
-        content._bacAnim = null;
-        if (!opening) content.style.display = 'none';
-        a.cancel();
-        (content._bacMini || []).forEach(function (m) { try { m.cancel(); } catch (er) {} });
-        content._bacMini = [];
-        cleanup(content);
-      };
-
-      /* ظهور متتابع خفيف للبطاقات الصغيرة (فاصل 30ms، حتى 6 عناصر) عند الفتح فقط */
-      if (opening) {
-        var minis = Array.prototype.slice.call(content.querySelectorAll('.mini-card'), 0, 6);
-        content._bacMini = minis.map(function (m, i) {
-          return m.animate(
-            [{ opacity: 0, transform: 'translateY(' + SHIFT + 'px)' }, { opacity: 1, transform: 'translateY(0px)' }],
-            { duration: Math.round(dur * 0.75), delay: i * 30, easing: EASE, fill: 'backwards' }
-          );
-        });
+      if (!isOpen) {
+        content.style.display = 'block';
+        var h = content.getBoundingClientRect().height;
+        var mt = parseFloat(getComputedStyle(content).marginTop) || 0;
+        var a = content.animate(
+          [{ height: '0px', marginTop: '0px', opacity: 0 }, { height: h + 'px', marginTop: mt + 'px', opacity: 1 }],
+          { duration: 420, easing: ease }
+        );
+        a.onfinish = a.oncancel = function () { content.style.overflow = ''; content._bacBusy = false; };
+      } else {
+        var h0 = content.getBoundingClientRect().height;
+        var mt0 = parseFloat(getComputedStyle(content).marginTop) || 0;
+        var b = content.animate(
+          [{ height: h0 + 'px', marginTop: mt0 + 'px', opacity: 1 }, { height: '0px', marginTop: '0px', opacity: 0 }],
+          { duration: 320, easing: ease, fill: 'forwards' }
+        );
+        b.onfinish = b.oncancel = function () {
+          content.style.display = 'none';
+          b.cancel();
+          content.style.overflow = '';
+          content._bacBusy = false;
+        };
       }
     }, true);
   }
@@ -2430,8 +2318,7 @@ window.addEventListener('bac-reader-change', function () {
     bacPending.push(loadScriptTag(siblingUrl('icons.js')).then(function () {
       if (window.BacIcons) window.BacIcons.decorate();
       initRecentLessons();
-      safeRun(initSubjectsMasonry, 'تخطيط أعمدة بطاقات المواد');
-    }).catch(function () { safeRun(initSubjectsMasonry, 'تخطيط أعمدة بطاقات المواد'); }));
+    }).catch(function () {}));
   }
 
 

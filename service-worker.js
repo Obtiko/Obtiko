@@ -53,6 +53,25 @@ self.addEventListener('fetch', function (event) {
         return url.pathname.endsWith(asset.replace('./', '/')) || url.pathname === '/' ;
     });
 
+    /* ملفات التصميم والسكربتات والخطوط وصور assets/: تُعرض فورًا من الكاش وتُحدَّث في الخلفية */
+    var dest = event.request.destination;
+    var isStatic = dest === 'style' || dest === 'script' || dest === 'font' ||
+        (dest === 'image' && url.pathname.indexOf('/assets/') !== -1);
+    if (!isCoreAsset && isStatic) {
+        event.respondWith(
+            caches.open(CACHE_NAME).then(function (cache) {
+                return cache.match(event.request).then(function (hit) {
+                    var net = fetch(event.request).then(function (res) {
+                        if (res && res.status === 200) cache.put(event.request, res.clone());
+                        return res;
+                    }).catch(function () { return hit; });
+                    return hit || net;
+                });
+            })
+        );
+        return;
+    }
+
     if (!isCoreAsset) return;
 
     event.respondWith(

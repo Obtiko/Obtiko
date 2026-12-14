@@ -303,7 +303,7 @@ function renderGrid() {
     if (emptyState) emptyState.style.display = "none";
 
     var frag = document.createDocumentFragment();
-    list.forEach(function (book, i) { frag.appendChild(buildCard(book, i < 8)); });
+    list.forEach(function (book, i) { frag.appendChild(buildCard(book, i < (window.innerWidth <= 760 ? 4 : 8))); });
     grid.appendChild(frag);
 
     initPreviewObserver();
@@ -338,7 +338,7 @@ function initPreviewObserver() {
 var COVER_W = 320;
 var COVER_CACHE = "obtiko_cover_v1:";
 var COVER_TIMEOUT = 12000;       /* مهلة كل غلاف بالمللي ثانية */
-var MAX_COVERS = 4;              /* عدد الأغلفة المتزامنة */
+var MAX_COVERS = (window.innerWidth <= 760) ? 2 : 4;              /* عدد الأغلفة المتزامنة */
 var coverQueue = [], activeCovers = 0, coversPaused = false;
 
 /* هل البطاقة ظاهرة الآن (أو قريبة جدًا) على الشاشة؟ */
@@ -526,7 +526,7 @@ function openReader(book) {
    10. الإقلاع: ربط البحث والفرز والتصفية
    --------------------------------------------------------- */
 function preloadFirstCovers() {
-    getVisibleBooks().slice(0, 8).forEach(function (b) {
+    getVisibleBooks().slice(0, window.innerWidth <= 760 ? 4 : 8).forEach(function (b) {
         var url = b._covers && b._covers[0];
         if (!url) return;
         var l = document.createElement("link");

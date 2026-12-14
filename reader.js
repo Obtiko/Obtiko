@@ -546,7 +546,7 @@ function createPages(start) {
         p.vis = en.isIntersecting;
         if (p.vis) p.load(p); else if (p.unload) p.unload(p);
       });
-    }, { root: el.Scroll, rootMargin: '150% 0px' });
+    }, { root: el.Scroll, rootMargin: (window.innerWidth <= 760 ? '80%' : '150%') + ' 0px' });
     S.pages.forEach(function (p) { S.io.observe(p.wrap); });
   } else {
     S.pages.forEach(function (p) { p.vis = true; p.load(p); });
@@ -670,9 +670,11 @@ function renderPdf(p) {
     var v1 = page.getViewport({ scale: 1 });
     var asp = v1.height / v1.width;
     if (Math.abs(asp - p.aspect) > 0.001) { p.aspect = asp; sizePage(p); }
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var MOB = window.innerWidth <= 760;
+    var dpr = Math.min(window.devicePixelRatio || 1, MOB ? 1.5 : 2);
     var scale = (p.w / v1.width) * dpr;
-    if (v1.width * scale > 4096) scale = 4096 / v1.width;
+    var CAP = MOB ? 2048 : 4096;
+    if (v1.width * scale > CAP) scale = CAP / v1.width;
     var vp = page.getViewport({ scale: scale });
     var c = document.createElement('canvas');
     c.width = Math.max(1, Math.floor(vp.width));

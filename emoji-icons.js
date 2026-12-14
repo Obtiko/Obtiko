@@ -295,25 +295,23 @@ function scan(root) {
 function start() {
   injectCss();
   var root = document.documentElement;
-  /* ب-3: تجميع التغييرات ومعالجتها مرة لكل إطار (نفس منطق replaceText وscan) */
-  var queue = [], qRaf = 0;
+  /* تجميع التغييرات ومعالجتها دفعة واحدة في إطار رسم واحد بدل معالجة كل تغيير فورًا */
+  var queue = [], scheduled = false;
   function flush() {
-    qRaf = 0;
-    var items = queue; queue = [];
-    for (var k = 0; k < items.length; k++) {
-      if (items[k].c) replaceText(items[k].n); else scan(items[k].n);
+    scheduled = false;
+    var q = queue; queue = [];
+    for (var i = 0; i < q.length; i++) {
+      var n = q[i];
+      if (n.nodeType === 3 ? n.parentNode : root.contains(n)) scan(n);
     }
   }
   var mo = new MutationObserver(function (list) {
     for (var i = 0; i < list.length; i++) {
       var mu = list[i];
-      if (mu.type === 'characterData') { queue.push({ n: mu.target, c: 1 }); continue; }
-      for (var j = 0; j < mu.addedNodes.length; j++) queue.push({ n: mu.addedNodes[j], c: 0 });
+      if (mu.type === 'characterData') { queue.push(mu.target); continue; }
+      for (var j = 0; j < mu.addedNodes.length; j++) queue.push(mu.addedNodes[j]);
     }
-    if (qRaf || !queue.length) return;
-    /* التبويب المخفي لا ينفّذ rAF: نعالج فورًا */
-    if (document.hidden || typeof requestAnimationFrame !== 'function') flush();
-    else qRaf = requestAnimationFrame(flush);
+    if (queue.length && !scheduled) { scheduled = true; requestAnimationFrame(flush); }
   });
   mo.observe(root, { childList: true, subtree: true, characterData: true });
 
