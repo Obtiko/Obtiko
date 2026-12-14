@@ -1091,7 +1091,9 @@
     if (/admin(?:\.html)?\/?$/.test(location.pathname)) return;
     if (pageManagesOwnFirebase()) { bacTrackOwnFirebasePage(); return; }
 
-    loadScriptTag(siblingUrl('firebase-shared.js'))
+    /* تأجيل Firebase: تظهر الصفحة أولًا ثم يُحمَّل في وقت خمول المتصفح */
+    function startCloud() {
+    return loadScriptTag(siblingUrl('firebase-shared.js'))
       .then(function () {
         /* كل ملف يُحمَّل باستقلال: فشل أحدهما لا يُعطّل الآخر */
         return Promise.all([
@@ -1110,6 +1112,9 @@
       .catch(function (err) {
         console.warn('[Obtiko] تعذّر تفعيل الإشعارات/الدراسة لاحقًا (لن يؤثر على بقية الموقع)', err);
       });
+    }
+    if (window.requestIdleCallback) window.requestIdleCallback(startCloud, { timeout: 2500 });
+    else setTimeout(startCloud, 1200);
   }
 
   /* ---------------------------------------------------------
