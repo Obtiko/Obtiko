@@ -165,7 +165,7 @@ if (c && Object.prototype.hasOwnProperty.call(CHAPTERS, c)) {
 
             if (idx[f] === undefined) {
                 idx[f] = groups.length;
-                groups.push({ folder: f, total: total, labels: [br.label] });
+                groups.push({ folder: f, key: key, total: total, labels: [br.label] });
             } else {
                 groups[idx[f]].labels.push(br.label);
             }
@@ -209,8 +209,7 @@ if (c && Object.prototype.hasOwnProperty.call(CHAPTERS, c)) {
                 }
 
                 out +=
-                    '<div class="tm-group"><h3 class="tm-group-title">' + title +
-                    '<span class="tm-group-count">' + g.total + ' موضوع</span></h3>' +
+                    '<div class="tm-group" data-b="' + g.key + '"><h3 class="tm-group-title">' + title + '</h3>' +
                     '<section class="subjects">' + cards + '</section></div>';
             });
 

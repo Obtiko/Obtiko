@@ -653,7 +653,8 @@
   /* صفحات الشعب (بطاقات المواد): عند الرجوع إليها من محتوى فُتح منها نعيد البطاقة
      المفتوحة وموضع التمرير كما كانا. */
   function initBranchStateMemory() {
-    var cards = qsa('.subjects > .card').filter(function (c) { return c.querySelector('.subject-content'); });
+    var cards = qsa('.subjects .card').filter(function (c) { return c.querySelector('.subject-content'); })
+      .sort(function (a, b) { return (a.dataset.bacIdx || 0) - (b.dataset.bacIdx || 0); });
     if (!cards.length) return;
     var KEY = 'obtiko_subjects_state:' + location.pathname;
     var savedByClick = false;
@@ -2140,8 +2141,43 @@ window.addEventListener('bac-reader-change', function () {
     });
   }
 
+  /* ---------------------------------------------------------
+     8ز-2. تخطيط أعمدة (masonry) لبطاقات المواد في صفحات الشعب
+     ------------------------------------------------------------
+     كل عمود مستقل: عند فتح بطاقة مادة لا ينزل إلا ما تحتها في عمودها،
+     فلا يبقى فراغ تحت البطاقات المجاورة. ترتيب البطاقات (يمين←يسار ثم
+     الصف التالي) يبقى كما هو عبر التوزيع الدوري على الأعمدة. */
+  function initSubjectsMasonry() {
+    var box = qs('.subjects');
+    if (!box || box.querySelector('.topic-card')) return;
+    var cards = qsa(':scope > .card', box);
+    if (!cards.some(function (c) { return c.querySelector('.subject-content'); })) return;
+    cards.forEach(function (c, i) { c.dataset.bacIdx = i; });
+
+    var cur = 0;
+    function count() { var w = window.innerWidth; return w >= 640 ? 3 : (w >= 340 ? 2 : 1); }
+    function build() {
+      var k = count();
+      if (k === cur) return;
+      cur = k;
+      box.classList.add('bac-masonry');
+      box.textContent = '';
+      var cols = [];
+      for (var i = 0; i < k; i++) {
+        var col = document.createElement('div');
+        col.className = 'bac-col';
+        cols.push(col);
+      }
+      cards.forEach(function (c, i) { cols[i % k].appendChild(c); });
+      cols.forEach(function (c) { box.appendChild(c); });
+    }
+    build();
+    var t;
+    on(window, 'resize', function () { clearTimeout(t); t = setTimeout(build, 150); });
+  }
+
   function initCardAccordion() {
-    if (!qs('.subjects > .card .subject-content')) return;
+    if (!qs('.subjects .card .subject-content')) return;
     var EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
     var SHIFT = 8;           /* translateY من -8px إلى 0 */
 
@@ -2165,7 +2201,7 @@ window.addEventListener('bac-reader-change', function () {
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('.mini-card')) return;                 /* الانتقال يبقى كما هو */
-      var card = t.closest('.subjects > .card');
+      var card = t.closest('.subjects .card');
       if (!card) return;
       var content = card.querySelector(':scope > .subject-content');
       if (!content) return;
@@ -2394,7 +2430,8 @@ window.addEventListener('bac-reader-change', function () {
     bacPending.push(loadScriptTag(siblingUrl('icons.js')).then(function () {
       if (window.BacIcons) window.BacIcons.decorate();
       initRecentLessons();
-    }).catch(function () {}));
+      safeRun(initSubjectsMasonry, 'تخطيط أعمدة بطاقات المواد');
+    }).catch(function () { safeRun(initSubjectsMasonry, 'تخطيط أعمدة بطاقات المواد'); }));
   }
 
 
