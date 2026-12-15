@@ -305,10 +305,10 @@ html .branches .card:nth-child(4)::before{filter:hue-rotate(90deg) saturate(.7)}
 @media (max-width:340px){html .branches .card h2{font-size:14.5px}}
 
 /* بطاقات المواد والأقسام والمواضيع: 3 في الصف (2 على الهاتف) */
-.subjects > .card:not(.topic-card):not(.card-empty) > h2{display:flex;align-items:center;gap:14px;margin-bottom:0}
-.subjects > .card:not(.topic-card) .subject-content{margin-top:18px}
+.subjects .card:not(.topic-card):not(.card-empty) > h2{display:flex;align-items:center;gap:14px;margin-bottom:0}
+.subjects .card:not(.topic-card) .subject-content{margin-top:18px}
 html .subjects{max-width:1120px;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:24px 20px;align-items:start}
-html .subjects > .card:not(.topic-card){padding:26px 20px}
+html .subjects .card:not(.topic-card){padding:26px 20px}
 html .subjects .card h2{font-size:20px;line-height:1.5}
 html .subjects .card-sub-ico{width:40px;height:40px}
 html .subjects .topic-card{min-height:148px;padding:22px 16px;gap:14px}
@@ -317,7 +317,7 @@ html .subjects .topic-download-btn{min-width:0;width:100%;max-width:170px}
 
 @media (max-width:900px){
   html .subjects{gap:16px;padding:18px 16px}
-  html .subjects > .card:not(.topic-card){padding:22px 16px}
+  html .subjects .card:not(.topic-card){padding:22px 16px}
   html .subjects .card h2{font-size:18px}
   html .subjects .card-sub-ico{width:34px;height:34px}
   html .subjects .topic-card{min-height:136px;padding:18px 12px}
@@ -325,10 +325,10 @@ html .subjects .topic-download-btn{min-width:0;width:100%;max-width:170px}
 }
 @media (max-width:639px){
   html .subjects{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 10px}
-  html .subjects > .card:not(.topic-card){padding:16px 10px}
+  html .subjects .card:not(.topic-card){padding:16px 10px}
   html .subjects .card h2{font-size:15px}
   html .subjects .card-sub-ico{width:28px;height:28px}
-  html .subjects > .card:not(.topic-card):not(.card-empty) > h2{gap:8px}
+  html .subjects .card:not(.topic-card):not(.card-empty) > h2{gap:8px}
   html .subjects .topic-card{min-height:124px;padding:14px 8px;gap:10px}
   html .subjects .topic-card h2{font-size:13.5px}
   html .subjects .mini-card{padding:10px;font-size:12.5px;gap:8px}
@@ -493,3 +493,15 @@ html[data-theme="light"] .top-bar .bac-brand img.bac-logo-light{display:block!im
   .lesson:hover,.book-card:hover,.post:hover,.resource-card:hover,.teacher-card:hover{
     transform:none;box-shadow:none}
 }
+
+/* ---------- Masonry لبطاقات المواد (أعمدة مستقلة) ---------- */
+html .subjects.bac-masonry{display:flex;align-items:flex-start;gap:20px}
+.bac-masonry > .bac-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:20px}
+@media (max-width:900px){html .subjects.bac-masonry,.bac-masonry > .bac-col{gap:16px}}
+@media (max-width:639px){html .subjects.bac-masonry,.bac-masonry > .bac-col{gap:10px}}
+
+/* إصلاح قفزة الهامش بعد انتهاء حركة الفتح */
+.subject-content::before{content:"";display:table}
+
+/* style.css يطبّق حركة الدخول على .subjects > * فتومض الأعمدة الجديدة، فنعطّلها */
+html .subjects.bac-masonry > .bac-col{animation:none!important}

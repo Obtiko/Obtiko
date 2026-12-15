@@ -652,7 +652,8 @@
   /* صفحات الشعب (بطاقات المواد): عند الرجوع إليها من محتوى فُتح منها نعيد البطاقة
      المفتوحة وموضع التمرير كما كانا. */
   function initBranchStateMemory() {
-    var cards = qsa('.subjects > .card').filter(function (c) { return c.querySelector('.subject-content'); });
+    var cards = qsa('.subjects .card').filter(function (c) { return c.querySelector('.subject-content'); })
+      .sort(function (a, b) { return (+a.dataset.bacIdx || 0) - (+b.dataset.bacIdx || 0); });
     if (!cards.length) return;
     var KEY = 'obtiko_subjects_state:' + location.pathname;
     var savedByClick = false;
@@ -2120,14 +2121,14 @@ window.addEventListener('bac-reader-change', function () {
   }
 
   function initCardAccordion() {
-    if (!qs('.subjects > .card .subject-content')) return;
+    if (!qs('.subjects .card .subject-content')) return;
     var reduce = bacReducedMotion();
 
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('.mini-card')) return;                 /* الانتقال يبقى كما هو */
-      var card = t.closest('.subjects > .card');
+      var card = t.closest('.subjects .card');
       if (!card) return;
       var content = card.querySelector(':scope > .subject-content');
       if (!content) return;
@@ -2318,12 +2319,66 @@ window.addEventListener('bac-reader-change', function () {
     if (el && ctx && ctx.me && ctx.me.name) el.textContent = ctx.me.name;
   }
 
+  /* ---------------------------------------------------------
+     8ح-2. أعمدة مستقلة (Masonry) لبطاقات المواد في صفحات الشعب
+     فتح بطاقة يمدّد عمودها فقط، فلا يتحرك الجيران ولا الأعمدة الأخرى. */
+  function initSubjectsMasonry() {
+    var grid = qs('.subjects');
+    if (!grid || grid.__bacMasonry) return;
+    if (grid.querySelector('.topic-card')) return;
+
+    var cards = Array.prototype.filter.call(grid.children, function (el) {
+      return el.classList.contains('card');
+    });
+    if (!cards.some(function (c) { return c.querySelector('.subject-content'); })) return;
+
+    grid.__bacMasonry = true;
+    cards.forEach(function (c, i) { c.dataset.bacIdx = String(i); });
+
+    function colCount() {
+      var w = window.innerWidth;
+      return w >= 640 ? 3 : (w >= 340 ? 2 : 1);
+    }
+
+    var current = 0;
+    function build(k) {
+      var all = qsa('.card', grid).filter(function (c) { return c.dataset.bacIdx !== undefined; })
+        .sort(function (a, b) { return (+a.dataset.bacIdx) - (+b.dataset.bacIdx); });
+      var oldCols = qsa(':scope > .bac-col', grid);
+      var cols = [];
+      for (var j = 0; j < k; j++) {
+        var col = document.createElement('div');
+        col.className = 'bac-col';
+        cols.push(col);
+      }
+      all.forEach(function (c, i) { cols[i % k].appendChild(c); });
+      oldCols.forEach(function (c) { c.remove(); });
+      cols.forEach(function (c) { grid.appendChild(c); });
+      grid.classList.add('bac-masonry');
+      current = k;
+    }
+
+    build(colCount());
+
+    var t;
+    on(window, 'resize', function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        var k = colCount();
+        if (k !== current) build(k);
+      }, 150);
+    });
+  }
+
   function initDesignV2() {
     injectDesignCss();
     bacPending.push(loadScriptTag(siblingUrl('icons.js')).then(function () {
       if (window.BacIcons) window.BacIcons.decorate();
+      safeRun(initSubjectsMasonry, 'أعمدة بطاقات المواد');
       initRecentLessons();
-    }).catch(function () {}));
+    }).catch(function () {
+      safeRun(initSubjectsMasonry, 'أعمدة بطاقات المواد');
+    }));
   }
 
 

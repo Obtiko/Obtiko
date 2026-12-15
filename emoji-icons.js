@@ -220,7 +220,7 @@ function makeIcon(name) {
 /* ---------- 6) القواعد: ما الذي يُتخطّى؟ ---------- */
 var SKIP_SEL = 'script,style,textarea,title,noscript,input,select,svg,head,.post-text,.admin-item-text,.admin-reject-input,[contenteditable="true"]';
 /* بطاقات تتولاها icons.js بأيقونات خاصة (تُؤجَّل ثوانٍ فقط) */
-var DEFER_SEL = '.mini-card,[class*="unit-card"],.subjects>.card>h2,.card-empty>h2';
+var DEFER_SEL = '.mini-card,[class*="unit-card"],.subjects .card>h2,.card-empty>h2';
 var strict = true;
 
 function shouldSkip(el) {
