@@ -118,7 +118,7 @@
   var SITE_ROOT = 'https://obtiko.github.io/Obtiko/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '8';
+  var BAC_VER = '9';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -2420,7 +2420,7 @@ window.addEventListener('bac-reader-change', function () {
         sv.setAttribute('aria-label', 'حفظ للدراسة لاحقًا'); sv.title = 'حفظ للدراسة لاحقًا';
         sv.innerHTML = BAC_SVG.save + '<span class="bac-btn-label">حفظ</span>';
         sv.addEventListener('click', function () {
-          if (!window.BacStudyLater || !window.BacStudyLater.ready) showToast('جارٍ تجهيز حسابك… حاول بعد لحظات');
+          if (!window.BacStudyLater || !window.BacStudyLater.ready) { window.__bacSlWant = true; showToast('جارٍ تجهيز حسابك… سيتم الحفظ خلال لحظات'); }
         });
         topBar.appendChild(sv);
       }

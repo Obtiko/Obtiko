@@ -64,6 +64,72 @@ function resolveLink(link) {
   return (location.pathname.indexOf('/Branches/') !== -1 ? '../' : '') + link;
 }
 
+/* ═══════════ صياغة نص تذكير الحفظ: رقم الموضوع / سنة الباك ← الفصل ← المادة ═══════════ */
+var SUBJECTS = [
+  [/math/i, /الرياضيات/, 'الرياضيات'],
+  [/physic/i, /الفيزياء|العلوم الفيزيائية/, 'الفيزياء'],
+  [/science/i, /العلوم الطبيعية|علوم الطبيعة/, 'العلوم الطبيعية'],
+  [/arabic/i, /اللغة العربية|الأدب العربي/, 'اللغة العربية'],
+  [/french|francais/i, /اللغة الفرنسية|الفرنسية/, 'اللغة الفرنسية'],
+  [/english|anglais/i, /اللغة (?:الإنجليزية|الانجليزية)|الإنجليزية|الانجليزية/, 'اللغة الإنجليزية'],
+  [/islam/i, /العلوم الإسلامية|التربية الإسلامية/, 'العلوم الإسلامية'],
+  [/philo/i, /الفلسفة/, 'الفلسفة'],
+  [/histo|geo/i, /التاريخ والجغرافيا|الاجتماعيات/, 'التاريخ والجغرافيا'],
+  [/economy|economie/i, /الاقتصاد والمناجمنت/, 'الاقتصاد والمناجمنت'],
+  [/law|droit/i, /القانون/, 'القانون'],
+  [/account/i, /التسيير المحاسبي(?: والمالي)?/, 'التسيير المحاسبي والمالي'],
+  [/civil/i, /الهندسة المدنية/, 'الهندسة المدنية'],
+  [/mechanic/i, /الهندسة الميكانيكية/, 'الهندسة الميكانيكية'],
+  [/electric/i, /الهندسة الكهربائية/, 'الهندسة الكهربائية']
+];
+var CHAPTERS = { '1': 'الفصل الأول', '2': 'الفصل الثاني', '3': 'الفصل الثالث' };
+
+function decode(u) { try { return decodeURIComponent(u || ''); } catch (e) { return u || ''; } }
+function fileName(u) { return decode(u).split(/[?#]/)[0].split('/').pop(); }
+function isPdf(u) { return /\.pdf($|[?#])/i.test(u || ''); }
+
+function describeSaved(d) {
+  var title = String(d.title || d.lessonTitle || '').trim();
+  var page = d.pageUrl || d.lessonUrl || d.pagePath || '';
+  var file = fileName(d.targetUrl);
+  var subject = null;
+  [[fileName(page), 0], [title, 1], [file, 0]].some(function (src) {
+    subject = SUBJECTS.filter(function (s) { return s[src[1]].test(src[0]); })[0] || null;
+    return !!subject;
+  });
+
+  var num = title.match(/(?:ال)?موضوع\s*(?:رقم\s*)?(الأول|الاول|الثاني|الثالث|الرابع|\d{1,3}(?!\d))/);
+  var year = title.match(/20[0-2]\d/) || file.match(/20[0-2]\d/);
+  var chapter = title.match(/الفصل\s*(?:الأول|الاول|الثاني|الثالث|\d)/);
+  var c = decode(page).match(/[?&]c=([123])/);
+
+  var parts = [];
+  if (num) parts.push('الموضوع ' + num[1]);
+  if (year) parts.push('بكالوريا ' + year[0]);
+  if (!parts.length) {
+    /* لا رقم ولا سنة (درس مثلًا): نستعمل العنوان بعد حذف الفصل والمادة منه */
+    var rest = title;
+    if (chapter) rest = rest.replace(chapter[0], '');
+    if (subject) rest = rest.replace(subject[1], '');
+    rest = rest.replace(/\s*[—–|•-]\s*(?=[—–|•-]|$)/g, '').replace(/^[\s—–|•:-]+|[\s—–|•:-]+$/g, '');
+    if (rest) parts.push(rest);
+  }
+  if (chapter) parts.push(chapter[0]);
+  else if (c) parts.push(CHAPTERS[c[1]]);
+  if (subject) parts.push(subject[2]);
+  return parts.join(' — ') || title || 'محتوى محفوظ';
+}
+
+/* تحويل رابط ملف PDF إلى رابط كامل صحيح من أي صفحة في الموقع */
+function absoluteUrl(link, pageUrl) {
+  try {
+    var root = new URL(location.pathname.indexOf('/Branches/') !== -1 ? '../' : './', location.href);
+    var base = pageUrl ? new URL(pageUrl, root) : root;
+    if (!pageUrl && link.indexOf('../') === 0) base = new URL('Branches/', root);
+    return new URL(link, base).href;
+  } catch (e) { return link; }
+}
+
 function ensureStyles() {
   if (document.getElementById('bacNotifStyles')) return;
   var style = document.createElement('style');
@@ -187,6 +253,12 @@ function init(ctx) {
     }
     closePanel();
     if (!n.link) return;
+    /* ملفات PDF تُفتح داخل قارئ الموقع بدل رابط الملف المستقل */
+    if (isPdf(n.link) && window.bacOpenReader) {
+      var name = n.readerTitle || 'موضوع محفوظ';
+      window.bacOpenReader({ type: 'pdf', src: absoluteUrl(n.link, n.pageUrl), title: name, fileName: name + '.pdf', fromNotif: true });
+      return;
+    }
     var target = resolveLink(n.link);
     if (n.newTab) { window.open(target, '_blank'); return; }
     /* رابط داخل الصفحة الحالية (مثل #post-xxx داخل المنتدى): لا إعادة تحميل، فقط تحريك الـ hash */
@@ -220,9 +292,8 @@ function init(ctx) {
       if (e.leftAt != null && now - e.leftAt >= DELAY_MS) {
         delete m[nid]; changed = true;
         ctx.db.collection('notifications').doc(nid).update({ read: false }).then(function () {
-          showStudyBanner({ body: e.body }, function () {
-            openNotification({ id: nid, read: false, link: e.link, newTab: e.newTab });
-          });
+          var n = formatReminder({ id: nid, type: 'study_reminder', read: false, body: e.body, link: e.link, newTab: e.newTab });
+          showStudyBanner(n, function () { openNotification(n); });
         }).catch(function () {});
       }
     });
@@ -245,9 +316,32 @@ function init(ctx) {
   var realItems = [];
   var savedItems = [];
 
+  /* معرّف العنصر المحفوظ: من savedId أو من معرّف الإشعار sl_<docId>_<count> */
+  function savedIdOf(n) {
+    var m = /^sl_(.+)_\d+$/.exec(n.id || '');
+    return n.savedId || (m ? m[1] : null);
+  }
+
+  /* يعيد كتابة تذكير الحفظ (حتى الإشعارات القديمة المخزنة في Firestore) */
+  function formatReminder(n) {
+    var id = savedIdOf(n);
+    var d = savedItems.filter(function (x) { return x.id === id; })[0];
+    if (!d) {
+      if (n.type !== 'study_reminder' || !n.body) return n;
+      return Object.assign({}, n, { body: n.body.replace(/^\s*(?:ما\s*تنساش|لا\s*تنس|لم\s*تنس)[^:：]*[:：]?/, 'لقد قمت بحفظ:') });
+    }
+    var text = describeSaved(d);
+    return Object.assign({}, n, {
+      body: 'لقد قمت بحفظ: ' + text,
+      readerTitle: text,
+      pageUrl: d.pageUrl || d.lessonUrl || '',
+      link: (d.kind === 'topic' ? d.targetUrl : (d.pageUrl || d.lessonUrl)) || n.link
+    });
+  }
+
   function renderPanel() {
     var seen = {};
-    realItems.forEach(function (n) { if (n.savedId) seen[n.savedId] = true; });
+    realItems.forEach(function (n) { var id = savedIdOf(n); if (id) seen[id] = true; });
 
     var virtual = savedItems.filter(function (d) { return !seen[d.id]; }).map(function (d) {
       var isTopic = d.kind === 'topic';
@@ -257,7 +351,7 @@ function init(ctx) {
         read: true,
         type: 'study_reminder',
         title: '📚 تذكير بالدراسة',
-        body: 'ما تنساش تكمل: ' + (d.title || d.lessonTitle || 'المحتوى المحفوظ'),
+        savedId: d.id,
         link: isTopic ? (d.targetUrl || '') : (d.pageUrl || d.lessonUrl || ''),
         newTab: isTopic,
         createdAt: d.createdAt
@@ -265,6 +359,7 @@ function init(ctx) {
     });
 
     var items = realItems.concat(virtual)
+      .map(formatReminder)
       .sort(function (a, b) { return ts(b.createdAt) - ts(a.createdAt); })
       .slice(0, 30);
 
@@ -336,5 +431,5 @@ function init(ctx) {
     });
 }
 
-window.BacNotifications = { init: init };
+window.BacNotifications = { init: init, describe: describeSaved };
 })();

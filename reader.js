@@ -317,16 +317,43 @@ function build() {
   });
 }
 
+var SL_BASE = (document.currentScript && document.currentScript.src) || '';
+var slPromise = null;
+function loadSibling(name) {
+  var src = SL_BASE ? SL_BASE.replace('reader.js', name) : name;
+  return new Promise(function (resolve, reject) {
+    var t = document.querySelector('script[data-bac-src="' + src + '"]');
+    if (t && t.dataset.bacLoaded === '1') { resolve(); return; }
+    if (!t) { t = document.createElement('script'); t.src = src; t.dataset.bacSrc = src; document.head.appendChild(t); }
+    t.addEventListener('load', function () { t.dataset.bacLoaded = '1'; resolve(); });
+    t.addEventListener('error', reject);
+  });
+}
+/* يجهّز ميزة الحفظ في أي صفحة (حتى التي لا تحمّلها مسبقًا) */
+function ensureSL() {
+  if (slPromise) return slPromise;
+  slPromise = (window.BacFirebase ? Promise.resolve() : loadSibling('firebase-shared.js'))
+    .then(function () { return window.BacStudyLater ? null : loadSibling('study-later.js'); })
+    .then(function () { return window.BacFirebase.ready(); })
+    .then(function (ctx) { window.BacStudyLater.init(ctx); return window.BacStudyLater.whenLoaded; })
+    .then(syncSave);
+  slPromise.catch(function () { slPromise = null; });
+  return slPromise;
+}
+function inLibrary() { return /\/library(?:\.html)?\/?$/.test(location.pathname); }
 function saveToggle() {
   var SL = window.BacStudyLater;
-  if (!SL || !SL.ready || !SL.toggleForReader) { toast('ميزة الحفظ غير جاهزة بعد، حاول بعد لحظات', { err: true }); return; }
-  SL.toggleForReader(S.o);
+  if (SL && SL.ready) { SL.toggleForReader(S.o); return; }
+  var o = S.o;
+  toast('جارٍ الحفظ…');
+  ensureSL().then(function () { window.BacStudyLater.toggleForReader(o); syncSave(); })
+    .catch(function () { toast('تعذّر الحفظ، تحقّق من الإنترنت', { err: true }); });
 }
 function syncSave() {
   if (!root || !el.Save) return;
-  var SL = window.BacStudyLater, can = !!(SL && SL.ready && SL.canSave && SL.canSave());
-  el.Save.style.display = can ? '' : 'none';
-  var on = !!(S && can && SL.isSavedForReader(S.o));
+  var SL = window.BacStudyLater;
+  el.Save.style.display = inLibrary() ? 'none' : '';
+  var on = !!(S && SL && SL.ready && SL.isSavedForReader(S.o));
   el.Save.classList.toggle('on', on);
   el.SaveTxt.textContent = on ? 'محفوظ' : 'حفظ';
 }
@@ -422,7 +449,7 @@ function open(o) {
   /* o.history === false: فتح تلقائي عند دخول الصفحة (لا نضيف سجلًا، فيعود زر الرجوع مباشرة للصفحة السابقة) */
   if (!histPushed && o.history !== false) { try { history.pushState({ bacReader: 1 }, ''); histPushed = true; } catch (e) {} }
 
-  try { syncSave(); syncExt(); } catch (e) { console.warn('[Obtiko][القارئ] sync', e); }
+  try { syncSave(); syncExt(); if (!inLibrary()) ensureSL().catch(function () {}); } catch (e) { console.warn('[Obtiko][القارئ] sync', e); }
   clearInterval(extTimer);
   extTimer = setInterval(syncExt, 700);
   if (S.type === 'images') initImages(); else initPdf();

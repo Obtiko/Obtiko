@@ -77,6 +77,11 @@ function heroTitle() {
   var h = document.querySelector('.hero h1');
   return cleanTitle(h ? h.textContent : document.title);
 }
+function chapterLabel() {
+  var m = location.search.match(/[?&]c=([123])/);
+  if (!m || /الفصل/.test(heroTitle())) return '';
+  return ' — ' + ['الفصل الأول', 'الفصل الثاني', 'الفصل الثالث'][m[1] - 1];
+}
 function findThemeToggle() {
   return document.getElementById('themeToggle') || document.getElementById('themeSwitch');
 }
@@ -99,6 +104,13 @@ function activeUnit() {
   return b ? { key: b.dataset.key, name: cleanTitle(b.textContent) } : null;
 }
 
+/* نص التذكير: رقم الموضوع / السنة ← الفصل ← المادة (الصياغة في notifications.js) */
+function describe(d) {
+  var n = window.BacNotifications;
+  return (n && n.describe) ? n.describe(d) : (d.title || d.lessonTitle || 'المحتوى المحفوظ');
+}
+function reminderText(id, title) { return 'لقد قمت بحفظ: ' + describe(saved.get(id) || { title: title }); }
+
 /* ═══════════ الأنماط ═══════════ */
 function ensureStyles() {
   if (document.getElementById('bacStudyLaterStyles')) return;
@@ -114,7 +126,7 @@ function ensureStyles() {
     '.bac-sl-btn:active{transform:scale(.94)}' +
     '.bac-sl-btn:disabled{opacity:.6;cursor:wait}' +
     '.bac-sl-btn.saved{color:var(--accent,#1aff66);border-color:var(--accent,#1aff66);background:var(--featured-tint,#0f2b1a)}' +
-    '.bac-sl-modal-overlay{position:fixed;inset:0;z-index:6100;display:none;align-items:center;' +
+    '.bac-sl-modal-overlay{position:fixed;inset:0;z-index:11000;display:none;align-items:center;' +
     'justify-content:center;background:rgba(0,0,0,.72);padding:20px}' +
     '.bac-sl-modal-overlay.open{display:flex}' +
     '.bac-sl-modal{max-width:420px;width:100%;max-height:80vh;overflow-y:auto;' +
@@ -132,7 +144,7 @@ function ensureStyles() {
     '.bac-sl-modal-item .bac-sl-mark{font-size:12px;font-weight:bold;white-space:nowrap}' +
     '.bac-sl-modal-close{display:block;margin:14px auto 0;background:none;border:none;' +
     'color:var(--footer-text,#888);font-size:12.5px;cursor:pointer;font-family:inherit}' +
-    '.bac-sl-banner{position:fixed;top:78px;left:50%;width:min(94vw,440px);z-index:7000;opacity:0;' +
+    '.bac-sl-banner{position:fixed;top:78px;left:50%;width:min(94vw,440px);z-index:11100;opacity:0;' +
     'visibility:hidden;pointer-events:none;transform:translate(-50%,-14px);text-align:center;' +
     'background:var(--card-bg,#161616);border:2px solid var(--accent,#1aff66);color:var(--text,#fff);' +
     'border-radius:14px;padding:12px 16px;font-size:13.5px;font-weight:bold;line-height:1.7;' +
@@ -148,7 +160,7 @@ function toast(msg) {
   if (!host) {
     host = document.createElement('div');
     host.id = 'bacSlToastHost';
-    host.style.cssText = 'position:fixed;bottom:24px;left:0;right:0;display:flex;justify-content:center;z-index:7000;pointer-events:none;padding:0 14px';
+    host.style.cssText = 'position:fixed;bottom:24px;left:0;right:0;display:flex;justify-content:center;z-index:11100;pointer-events:none;padding:0 14px';
     var b = document.createElement('div');
     b.id = 'bacSlToastBox';
     b.style.cssText = 'background:var(--card-bg,#161616);border:2px solid var(--accent,#1aff66);color:var(--accent,#1aff66);' +
@@ -185,6 +197,8 @@ var ctxRef = null;
 var saved = new Map();        /* id -> بيانات الوثيقة (تُحدَّث لحظيًا) */
 var firstSnapshotDone = false;
 var btnEl = null;
+var markLoaded;
+var loaded = new Promise(function (r) { markLoaded = r; });
 
 /* ═══════════ نافذة اختيار الموضوع (لصفحات S_*.html) ═══════════ */
 var modalOverlay = null;
@@ -262,8 +276,6 @@ function openTopicPicker() {
 function docRef(id) { return ctxRef.db.collection('savedLessons').doc(id); }
 function serverTs() { return ctxRef.firebase.firestore.FieldValue.serverTimestamp(); }
 
-/* حماية من الضغط المتكرر السريع: عملية واحدة فقط لكل عنصر في نفس الوقت */
-var busy = {};
 
 var PENDING_KEY = 'obtiko_sl_pending';
 function loadPending() {
@@ -274,7 +286,7 @@ function savePending(m) {
 }
 function addPending(id, title, link, newTab) {
   var m = loadPending();
-  m['sl_' + id] = { path: pagePath(), leftAt: null, body: 'ما تنساش تكمل: ' + title, link: link || '', newTab: !!newTab };
+  m['sl_' + id] = { path: pagePath(), leftAt: null, body: reminderText(id, title), link: link || '', newTab: !!newTab };
   savePending(m);
 }
 function isPending(id) { return !!loadPending()['sl_' + id]; }
@@ -296,7 +308,7 @@ function writeStudyNotification(id, title, link, newTab, pending) {
     fromUid: ctxRef.me.uid,
     type: 'study_reminder',
     title: '📚 تذكير بالدراسة',
-    body: 'ما تنساش تكمل: ' + title,
+    body: reminderText(id, title),
     link: link || '',
     newTab: !!newTab,
     savedId: id,
@@ -318,30 +330,47 @@ function recordSaveNotification(id, title, link, newTab, savedRef, pending) {
    onSnapshot) لمعرفة هل العنصر محفوظ مسبقًا، لأن قراءة وثيقة غير موجودة
    تُرفض من قواعد Firestore (resource == null). */
 function toggleTopic(opt, id) {
-  if (busy[id]) return Promise.resolve();
-  busy[id] = true;
-  var ref = docRef(id);
-  if (saved.has(id)) {
-    return ref.delete().then(function () {
-      saved.delete(id); removeReminderNotif(id); refreshButton();
-      toast('تمت إزالة «' + opt.name + '» من الدراسة لاحقًا');
-    }).catch(function (err) { toast(explainError(err)); throw err; })
-      .finally(function () { busy[id] = false; });
-  }
-  var data = {
+  if (saved.has(id)) { removeItem(id, 'تمت إزالة «' + opt.name + '» من الدراسة لاحقًا'); return Promise.resolve(); }
+  addItem(id, {
     uid: ctxRef.me.uid, kind: 'topic',
-    title: heroTitle() + ' — ' + opt.name,
+    title: opt.title || (heroTitle() + chapterLabel() + ' — ' + opt.name),
     targetUrl: opt.absUrl, pagePath: pagePath(),
     reminderCount: 0, notifSaved: false, createdAt: serverTs(), lastRemindedAt: null
-  };
-  removeReminderNotif(id); /* بلا انتظار: لا يؤخّر الحفظ */
-  return ref.set(data).then(function () {
-    saved.set(id, data); refreshButton();
-    toast('تم حفظ «' + opt.name + '» للدراسة لاحقًا 🔖');
-    recordSaveNotification(id, data.title, data.targetUrl, true, ref, true); /* في الخلفية */
-  }).catch(function (err) { toast(explainError(err)); throw err; })
-    .finally(function () { busy[id] = false; });
+  }, opt.absUrl, true, 'تم حفظ «' + opt.name + '» للدراسة لاحقًا 🔖');
+  return Promise.resolve();
 }
+
+/* تتحدث الواجهة فورًا، والكتابة تُرسل في الخلفية؛ عند الرفض نتراجع ونُظهر السبب */
+function addItem(id, data, link, newTab, msg) {
+  var ref = docRef(id);
+  removeReminderNotif(id);
+  saved.set(id, data); refreshButton(); toast(msg);
+  ref.set(data).catch(function (err) {
+    saved.delete(id); removeReminderNotif(id); refreshButton(); toast(explainError(err));
+  });
+  /* الإشعار يُرسل مع الحفظ مباشرة حتى لا يضيع إن غادر المستخدم الصفحة بسرعة */
+  addPending(id, data.title, link, newTab);
+  writeStudyNotification(id, data.title, link, newTab, true).catch(function (err) {
+    console.error('[Obtiko][الدراسة لاحقًا] تعذّر تسجيل الإشعار', err);
+  });
+}
+function removeItem(id, msg) {
+  var old = saved.get(id);
+  saved.delete(id); refreshButton(); toast(msg);
+  removeReminderNotif(id);
+  docRef(id).delete().catch(function (err) {
+    saved.set(id, old); refreshButton(); toast(explainError(err));
+  });
+}
+/* ملف PDF محفوظ مسبقًا (من أي صفحة) */
+function absOf(src) { try { return new URL(src, location.href).toString(); } catch (e) { return src; } }
+function savedFileId(src) {
+  var abs = absOf(src), found = null;
+  saved.forEach(function (d, id) { if (d.kind === 'topic' && d.targetUrl === abs) found = id; });
+  return found;
+}
+/* هل محتوى القارئ هو درس/تمارين الصفحة الحالية؟ */
+function isPageLesson(o) { return getPageContext() === 'lesson' && !(o && o.fromNotif); }
 
 /* المحتوى الحالي في صفحات الدروس/التمارين (بحسب الوحدة النشطة إن وُجدت) */
 function currentLessonTarget() {
@@ -358,35 +387,19 @@ function currentLessonTarget() {
 function toggleLesson() {
   var t = currentLessonTarget();
   if (t.needUnit) { toast('اختر الوحدة أولًا ثم اضغط 🔖 لحفظها'); return Promise.resolve(); }
-  if (busy[t.id]) return Promise.resolve();
-  busy[t.id] = true;
-  var ref = docRef(t.id);
-
-  if (saved.has(t.id)) {
-    return ref.delete().then(function () {
-      saved.delete(t.id); removeReminderNotif(t.id); refreshButton();
-      toast('تمت إزالة هذا العنصر من الدراسة لاحقًا');
-    }).catch(function (err) { toast(explainError(err)); })
-      .finally(function () { busy[t.id] = false; });
-  }
+  if (saved.has(t.id)) { removeItem(t.id, 'تمت إزالة هذا العنصر من الدراسة لاحقًا'); return Promise.resolve(); }
 
   var clean = location.href.split('#')[0].split('?')[0];
   var resume = clean + '?' + RESUME_PARAM + '=1' + (t.unit ? '&' + UNIT_PARAM + '=' + encodeURIComponent(t.unit.key) : '');
-  var data = {
+  addItem(t.id, {
     uid: ctxRef.me.uid, kind: 'lesson',
     title: heroTitle() + (t.unit ? ' — ' + t.unit.name : ''),
     pageUrl: resume, pagePath: pagePath(),
     scrollY: window.scrollY || 0,
     unitKey: t.unit ? t.unit.key : null,
     reminderCount: 0, notifSaved: false, createdAt: serverTs(), lastRemindedAt: null
-  };
-  removeReminderNotif(t.id); /* بلا انتظار: لا يؤخّر الحفظ */
-  return ref.set(data).then(function () {
-    saved.set(t.id, data); refreshButton();
-    toast('تم الحفظ للدراسة لاحقًا 🔖');
-    recordSaveNotification(t.id, data.title, data.pageUrl, false, ref, true); /* في الخلفية */
-  }).catch(function (err) { toast(explainError(err)); })
-    .finally(function () { busy[t.id] = false; });
+  }, resume, false, 'تم الحفظ للدراسة لاحقًا 🔖');
+  return Promise.resolve();
 }
 
 /* ═══════════ حالة الزر ═══════════ */
@@ -444,6 +457,8 @@ function ensureHeaderButton() {
     new MutationObserver(refreshButton).observe(units, { attributes: true, subtree: true, attributeFilter: ['class'] });
   }
   refreshButton();
+  /* ضغط المستخدم قبل جاهزية الحساب: ننفّذ طلبه الآن */
+  if (window.__bacSlWant) { window.__bacSlWant = false; loaded.then(function () { btnEl.click(); }); }
 }
 
 /* ═══════════ استعادة الموضع عند العودة عبر رابط تذكير ═══════════ */
@@ -501,8 +516,8 @@ function showReminderBanner(list) {
     document.body.appendChild(el);
   }
   el.textContent = list.length === 1
-    ? '📚 لديك صفحة أردت دراستها سابقًا: ' + (list[0].d.title || list[0].d.lessonTitle || 'المحتوى المحفوظ')
-    : '📚 لديك ' + list.length + ' صفحات أردت دراستها سابقًا';
+    ? '📚 لقد قمت بحفظ: ' + describe(list[0].d)
+    : '📚 لقد قمت بحفظ ' + list.length + ' صفحات للدراسة لاحقًا';
   /* إعادة تشغيل الانتقال حتى لو كانت ظاهرة */
   el.classList.remove('show');
   void el.offsetWidth;
@@ -558,6 +573,7 @@ function startListener() {
       saved.clear();
       qs.forEach(function (doc) { saved.set(doc.id, doc.data()); });
       refreshButton();
+      markLoaded();
       if (!firstSnapshotDone) {
         firstSnapshotDone = true;
         runRemindersOnce(qs.docs ? qs.docs.slice() : []);
@@ -580,23 +596,26 @@ window.BacStudyLater = {
     notifyChange();
   },
   /* واجهة للقارئ: هل يمكن الحفظ في هذه الصفحة، وحفظ/إزالة العنصر المفتوح حاليًا */
-  canSave: function () { return !!ctxRef && !!getPageContext(); },
+  whenLoaded: loaded,
+  canSave: function () { return !!ctxRef; },
   isSavedForReader: function (o) {
-    if (!ctxRef) return false;
-    if (getPageContext() === 'topic' && o && o.src) {
-      var opt = collectTopicOptions().filter(function (x) { return x.relUrl === o.src; })[0];
-      if (opt) return saved.has(topicId(opt));
-    }
+    if (!ctxRef || !o) return false;
+    if (o.src && savedFileId(o.src)) return true;
+    if (!isPageLesson(o)) return false;
     var t = currentLessonTarget();
     return !t.needUnit && saved.has(t.id);
   },
   toggleForReader: function (o) {
-    if (!ctxRef) return Promise.resolve();
-    if (getPageContext() === 'topic' && o && o.src) {
-      var opt = collectTopicOptions().filter(function (x) { return x.relUrl === o.src; })[0];
-      if (opt) return toggleTopic(opt, topicId(opt)).catch(function () {});
-    }
-    return toggleLesson();
+    if (!ctxRef || !o) return Promise.resolve();
+    var id = o.src && savedFileId(o.src);
+    if (id) { removeItem(id, 'تمت الإزالة من الدراسة لاحقًا'); return Promise.resolve(); }
+    if (isPageLesson(o)) return toggleLesson();
+    if (!o.src) { toast('لا يمكن حفظ هذا المحتوى'); return Promise.resolve(); }
+    var abs = absOf(o.src);
+    var opt = collectTopicOptions().filter(function (x) { return x.absUrl === abs; })[0];
+    if (opt) return toggleTopic(opt, topicId(opt));
+    var name = o.title || 'ملف';
+    return toggleTopic({ name: name, title: name, relUrl: o.src, absUrl: abs }, subDocId(ctxRef.me.uid, 'file|' + abs));
   }
 };
 })();
