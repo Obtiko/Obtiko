@@ -118,7 +118,7 @@
   var SITE_ROOT = 'https://obtiko.github.io/Obtiko/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '9';
+  var BAC_VER = '10';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
