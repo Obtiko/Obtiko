@@ -44,6 +44,61 @@
 
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="background.css">
+<style>
+.obt-welcome-overlay{
+  position:fixed;inset:0;z-index:6500;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(0,0,0,.72);
+  opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s;
+}
+.obt-welcome-overlay.show{opacity:1;visibility:visible;transition:opacity .35s ease,visibility 0s}
+.obt-welcome{
+  position:relative;width:100%;max-width:440px;text-align:center;overflow:hidden;
+  padding:34px 28px 28px;border-radius:26px;
+  background:var(--bac-glass),var(--card-bg);
+  border:1.5px solid var(--border);
+  box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 34px var(--accent-glow);
+  transform:translateY(24px) scale(.92);opacity:0;
+  transition:transform .55s cubic-bezier(.34,1.56,.64,1),opacity .35s ease;
+}
+.obt-welcome-overlay.show .obt-welcome{transform:none;opacity:1}
+.obt-welcome::before{
+  content:"";position:absolute;top:0;left:12%;right:12%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  box-shadow:0 0 14px var(--accent);
+}
+.obt-welcome-icon{
+  width:64px;height:64px;margin:0 auto 16px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:30px;
+  background:var(--featured-tint);border:1.5px solid var(--accent);
+  box-shadow:0 0 22px var(--accent-glow);
+}
+.obt-welcome h2{color:var(--accent);font-size:26px;margin-bottom:12px}
+.obt-welcome p{color:var(--text-secondary);font-size:15px;line-height:1.9}
+.obt-welcome-note{
+  display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;
+  margin:18px 0 18px;padding:12px 16px;border-radius:14px;
+  background:rgba(26,255,102,.06);border:1px dashed var(--accent-soft);
+}
+html[data-theme="light"] .obt-welcome-note{background:rgba(255,138,31,.08)}
+.obt-welcome-note span{font-size:18px;line-height:1}
+.obt-welcome-note div{color:var(--text-secondary);font-size:15px;line-height:1.9}
+.obt-welcome-bye{color:var(--accent);font-weight:bold;font-size:15px;line-height:1.9;margin-bottom:20px}
+.obt-welcome-btn{
+  width:100%;padding:14px;border:none;border-radius:14px;cursor:pointer;
+  background:var(--accent);color:#000;font-size:17px;font-weight:bold;font-family:inherit;
+  box-shadow:0 8px 24px var(--accent-glow);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease;
+}
+.obt-welcome-btn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 12px 30px var(--accent-glow)}
+.obt-welcome-btn:active{transform:scale(.96)}
+@media (max-width:480px){
+  .obt-welcome{padding:28px 20px 22px;border-radius:22px}
+  .obt-welcome h2{font-size:23px}
+}
+@media (prefers-reduced-motion:reduce){
+  .obt-welcome-overlay,.obt-welcome{transition-duration:.01s}
+}
+</style>
 <script src="script.js"></script>
 
 <script type="application/ld+json">
@@ -168,6 +223,51 @@
 <footer>
     © 2026 Obtiko
 </footer>
+
+<script>
+(function () {
+  var KEY = 'obtiko_welcome_seen';
+  try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
+
+  function build() {
+    var overlay = document.createElement('div');
+    overlay.className = 'obt-welcome-overlay';
+    overlay.innerHTML =
+      '<div class="obt-welcome" role="dialog" aria-modal="true" aria-labelledby="obtWelcomeTitle">' +
+        '<div class="obt-welcome-icon">💚</div>' +
+        '<h2 id="obtWelcomeTitle">أهلاً بك في Obtiko!</h2>' +
+        '<p>سعداء بوجودك معنا! ونتطلع إلى أن نكون جزءاً من نجاحك وتفوقك الدراسي.</p>' +
+        '<div class="obt-welcome-note"><span>🌱</span>' +
+          '<div>الموقع ما زال في بداياته، ونعمل على تطويره وتحسينه باستمرار. ملاحظاتك تساعدنا على النمو.</div></div>' +
+        '<div class="obt-welcome-bye">رحلة موفقة!</div>' +
+        '<button type="button" class="obt-welcome-btn">بسم الله</button>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    function close() {
+      overlay.classList.remove('show');
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { overlay.remove(); }, 450);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+
+    overlay.querySelector('.obt-welcome-btn').addEventListener('click', close);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey);
+
+    setTimeout(function () {
+      overlay.classList.add('show');
+      document.body.style.overflow = 'hidden';
+      overlay.querySelector('.obt-welcome-btn').focus();
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    }, 700);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
+</script>
 
 </body>
 
