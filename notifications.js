@@ -117,7 +117,7 @@ function describeSaved(d) {
   if (chapter) parts.push(chapter[0]);
   else if (c) parts.push(CHAPTERS[c[1]]);
   if (subject) parts.push(subject[2]);
-  return parts.join(' — ') || title || 'محتوى محفوظ';
+  return (parts.join(' - ') || title || 'محتوى محفوظ').replace(/\s*[—–]\s*/g, ' - ');
 }
 
 /* تحويل رابط ملف PDF إلى رابط كامل صحيح من أي صفحة في الموقع */
@@ -328,7 +328,7 @@ function init(ctx) {
     var d = savedItems.filter(function (x) { return x.id === id; })[0];
     if (!d) {
       if (n.type !== 'study_reminder' || !n.body) return n;
-      return Object.assign({}, n, { body: n.body.replace(/^\s*(?:ما\s*تنساش|لا\s*تنس|لم\s*تنس)[^:：]*[:：]?/, 'لقد قمت بحفظ:') });
+      return Object.assign({}, n, { body: n.body.replace(/^\s*(?:ما\s*تنساش|لا\s*تنس|لم\s*تنس)[^:：]*[:：]?/, 'لقد قمت بحفظ:').replace(/\s*[—–]\s*/g, ' - ') });
     }
     var text = describeSaved(d);
     return Object.assign({}, n, {

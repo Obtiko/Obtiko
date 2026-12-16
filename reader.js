@@ -236,7 +236,7 @@ function build() {
         '<div class="bac-rd-grp" role="group" aria-label="أدوات الدراسة">' +
           '<button type="button" class="bac-rd-btn"data-a="nature" id="bacRdNature" aria-label="أصوات طبيعية للتركيز" title="أصوات طبيعية للتركيز">' + IC.nature + '</button>' +
           '<button type="button" class="bac-rd-btn" data-a="timer" id="bacRdTimer" aria-label="مؤقت الدراسة" title="مؤقت الدراسة">' + IC.timer + '<span class="bac-rd-bdg" id="bacRdTimerBdg"></span></button>' +
-          '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" style="display:none">' + IC.save + '<span class="bac-rd-lb" id="bacRdSaveTxt">حفظ</span></button>' +
+          '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" aria-label="حفظ للدراسة لاحقًا" style="display:none">' + IC.save + '<span class="bac-rd-lb" id="bacRdSaveTxt" style="display:none">حفظ</span></button>' +
           '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" aria-label="ملء الشاشة" title="ملء الشاشة">' + IC.fs + '</button>' +
         '</div>' +
         '<button type="button" class="bac-rd-btn bac-rd-dl" data-a="dl" id="bacRdDl" title="تنزيل">' + IC.dl + '<span class="bac-rd-lb" id="bacRdDlTxt">تنزيل</span></button>' +
