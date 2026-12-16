@@ -1048,6 +1048,14 @@
     return seg.replace(/[^\w\u0600-\u06FF\-]/g, '_') || 'index';
   }
 
+  /* نوع الجهاز: هاتف/لوحي (لمس) أو حاسوب — يُسجَّل مع الزيارة للوحة الإدارة */
+  function bacDeviceType() {
+    var ua = navigator.userAgent || '';
+    var mobile = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile|webOS|BlackBerry/i.test(ua) ||
+      (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1); /* iPad الحديث */
+    return mobile ? 'mobile' : 'desktop';
+  }
+
   function bacRecordVisit(db, uid, firebaseNS) {
     try {
       if (!db || !uid) return;
@@ -1059,7 +1067,7 @@
       var FV = firebaseNS.firestore.FieldValue;
       var pages = {}; pages[key] = FV.increment(1);
       db.collection('visits').doc(date + '_' + uid)
-        .set({ date: date, uid: uid, updatedAt: FV.serverTimestamp(), pages: pages }, { merge: true })
+        .set({ date: date, uid: uid, device: bacDeviceType(), updatedAt: FV.serverTimestamp(), pages: pages }, { merge: true })
         .catch(function () {});
     } catch (e) {}
   }

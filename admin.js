@@ -463,6 +463,43 @@ function hBars(rows){
     '<span class="an-hval">' + r.value + '</span></div>').join('');
 }
 
+let devPeriod = 30; /* 1 = اليوم، 7 = أسبوع، 30 = شهر */
+const DEVICE_META = [
+  ['mobile',  'الهاتف',     '#ff8a1f'],
+  ['desktop', 'الحاسوب',    '#38bdf8'],
+  ['unknown', 'غير معروف',  '#9aa5ab']
+];
+
+/* مستخدمون فريدون (uid) لكل نوع جهاز خلال الفترة */
+function deviceCounts(period){
+  const keys = new Set(lastDays(period).map(d => d.key));
+  const sets = { mobile: new Set(), desktop: new Set(), unknown: new Set() };
+  visitsDocs.forEach(v => {
+    if(!keys.has(v.date)) return;
+    const k = (v.device === 'mobile' || v.device === 'desktop') ? v.device : 'unknown';
+    sets[k].add(v.uid);
+  });
+  return DEVICE_META.map(m => ({ key: m[0], label: m[1], color: m[2], value: sets[m[0]].size }))
+    .filter(r => r.key !== 'unknown' || r.value > 0);
+}
+
+function deviceChart(rows){
+  const total = rows.reduce((s, r) => s + r.value, 0);
+  if(!total) return '<div class="an-note">لا توجد زيارات مسجّلة في هذه الفترة بعد.</div>';
+  const max = Math.max.apply(null, rows.map(r => r.value)) || 1;
+  const bars = rows.map(r => {
+    const h = r.value ? Math.max(6, Math.round(r.value / max * 150)) : 3;
+    const pct = Math.round(r.value / total * 100);
+    return '<div style="flex:1;max-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">' +
+      '<span style="font-weight:bold;font-size:13px;color:var(--text);margin-bottom:6px;direction:ltr">' + r.value + ' <small style="color:var(--footer-text)">(' + pct + '%)</small></span>' +
+      '<div style="width:100%;height:' + h + 'px;background:' + r.color + ';border-radius:10px 10px 0 0;box-shadow:0 0 14px ' + r.color + '55"></div></div>';
+  }).join('');
+  const labels = rows.map(r =>
+    '<div style="flex:1;max-width:96px;text-align:center;font-size:12.5px;font-weight:bold;color:' + r.color + '">' + r.label + '</div>').join('');
+  return '<div style="display:flex;align-items:flex-end;justify-content:space-around;gap:16px;height:200px;border-bottom:2px solid var(--empty-border)">' + bars + '</div>' +
+    '<div style="display:flex;justify-content:space-around;gap:16px;margin-top:8px">' + labels + '</div>';
+}
+
 function loadVisits(){
   const start = lastDays(30)[0].key;
   visitsState = 'loading';
@@ -501,11 +538,15 @@ function renderStats(){
   } else {
     const periodBtns = [[1, 'اليوم'], [7, 'الأسبوع'], [30, 'الشهر']].map(p =>
       '<button type="button" class="an-period' + (rankPeriod === p[0] ? ' active' : '') + '" data-rank-period="' + p[0] + '">' + p[1] + '</button>').join('');
+    const devBtns = [[1, 'اليوم'], [7, 'الأسبوع'], [30, 'الشهر']].map(p =>
+      '<button type="button" class="an-period' + (devPeriod === p[0] ? ' active' : '') + '" data-dev-period="' + p[0] + '">' + p[1] + '</button>').join('');
     visitsBlock =
       anCard('📈 الزوار يوميًا (آخر 30 يومًا)', lineChart(v.days, 'gVisits'),
         'كل زائر يُحسب مرة واحدة في اليوم. التسجيل يبدأ من تاريخ رفع التحديث فقط.') +
       anCard('🔥 أكثر الصفحات زيارة <span class="an-periods">' + periodBtns + '</span>', hBars(topPages(rankPeriod)),
-        'عدد مرات فتح كل صفحة (تُحتسب مرة واحدة لكل زائر في الجلسة).');
+        'عدد مرات فتح كل صفحة (تُحتسب مرة واحدة لكل زائر في الجلسة).') +
+      anCard('📱💻 الهواتف مقابل الحواسيب <span class="an-periods">' + devBtns + '</span>', deviceChart(deviceCounts(devPeriod)),
+        'عدد المستخدمين الفريدين لكل نوع جهاز. «غير معروف» = زيارات سُجّلت قبل هذا التحديث. من يستعمل الهاتف والحاسوب معًا يُحسب في الاثنين.');
   }
 
   root.innerHTML =
@@ -523,6 +564,9 @@ const renderAnalytics = renderStats;
 document.addEventListener('click', async (e) => {
   const periodBtn = e.target.closest('[data-rank-period]');
   if(periodBtn){ rankPeriod = parseInt(periodBtn.dataset.rankPeriod, 10) || 7; renderStats(); return; }
+
+  const devBtn = e.target.closest('[data-dev-period]');
+  if(devBtn){ devPeriod = parseInt(devBtn.dataset.devPeriod, 10) || 30; renderStats(); return; }
 
   const restoreBtn = e.target.closest('[data-restore-post]');
   if(restoreBtn){ restorePost(restoreBtn.dataset.restorePost); return; }
