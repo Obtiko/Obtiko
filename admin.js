@@ -377,8 +377,8 @@ function countByDay(list, getMs, days){
 }
 
 /* ── منحنى SVG ناعم ── */
-function lineChart(items, id){
-  const W = 600, H = 210, L = 34, R = 12, T = 14, B = 28;
+function lineChart(items, id, dims){
+  const W = dims ? dims.W : 600, H = dims ? dims.H : 210, L = 34, R = 12, T = 14, B = 28;
   const max = Math.max(1, ...items.map(i => i.value));
   const top = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
   const n = items.length, step = (W - L - R) / Math.max(1, n - 1);
@@ -402,7 +402,7 @@ function lineChart(items, id){
     grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--empty-border)" stroke-dasharray="3 4"/>' +
             '<text x="' + (L - 6) + '" y="' + (y + 3.5) + '" text-anchor="end" font-size="10" style="fill:var(--footer-text)">' + Math.round(v) + '</text>';
   }
-  const every = Math.ceil(n / 7);
+  const every = Math.ceil(n / (W > 800 ? 12 : 7));
   let xl = '';
   pts.forEach((p, i) => {
     if(i % every === 0 || i === n - 1) xl += '<text x="' + p.x + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" style="fill:var(--footer-text)">' + esc(p.it.tick) + '</text>';
@@ -429,8 +429,9 @@ function statCard(value, label){
 function sumValues(items){ return items.reduce((s, i) => s + i.value, 0); }
 
 function computeVisits(){
-  const days = lastDays(30);
+  const days = lastDays(50);
   const keyIndex = new Map(days.map(d => [d.key, d]));
+  const last30 = new Set(days.slice(-30).map(d => d.key));
   const last7 = new Set(days.slice(-7).map(d => d.key));
   const today = days[days.length - 1].key;
   const u1 = new Set(), u7 = new Set(), u30 = new Set();
@@ -438,7 +439,7 @@ function computeVisits(){
     const d = keyIndex.get(v.date);
     if(!d) return;
     d.value++; /* وثيقة واحدة = زائر واحد في هذا اليوم */
-    u30.add(v.uid);
+    if(last30.has(v.date)) u30.add(v.uid);
     if(last7.has(v.date)) u7.add(v.uid);
     if(v.date === today) u1.add(v.uid);
   });
@@ -501,7 +502,7 @@ function deviceChart(rows){
 }
 
 function loadVisits(){
-  const start = lastDays(30)[0].key;
+  const start = lastDays(50)[0].key;
   visitsState = 'loading';
   db.collection('visits').where('date', '>=', start).get()
     .then(snap => { visitsDocs = snap.docs.map(d => d.data()); visitsState = 'ok'; renderStats(); })
@@ -541,7 +542,7 @@ function renderStats(){
     const devBtns = [[1, 'اليوم'], [7, 'الأسبوع'], [30, 'الشهر']].map(p =>
       '<button type="button" class="an-period' + (devPeriod === p[0] ? ' active' : '') + '" data-dev-period="' + p[0] + '">' + p[1] + '</button>').join('');
     visitsTop =
-      anCard('📈 الزوار يوميًا (آخر 30 يومًا)', lineChart(v.days, 'gVisits'),
+      anCard('📈 الزوار يوميًا (آخر 50 يومًا)', lineChart(v.days, 'gVisits', { W: 1100, H: 220 }),
         'كل زائر يُحسب مرة واحدة في اليوم. التسجيل يبدأ من تاريخ رفع التحديث فقط.');
     visitsBlock =
       anCard('🔥 أكثر الصفحات زيارة <span class="an-periods">' + periodBtns + '</span>', hBars(topPages(rankPeriod)),
