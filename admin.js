@@ -529,7 +529,7 @@ function renderStats(){
     statCard(pendingCount, 'ملفات بانتظار المراجعة') +
     statCard(totalReports, 'إجمالي البلاغات');
 
-  let visitsBlock;
+  let visitsTop = '', visitsBlock;
   if(visitsState === 'loading'){
     visitsBlock = anCard('👁️ الزوار', '<div class="an-note">جارٍ التحميل…</div>');
   } else if(visitsState === 'error'){
@@ -540,9 +540,10 @@ function renderStats(){
       '<button type="button" class="an-period' + (rankPeriod === p[0] ? ' active' : '') + '" data-rank-period="' + p[0] + '">' + p[1] + '</button>').join('');
     const devBtns = [[1, 'اليوم'], [7, 'الأسبوع'], [30, 'الشهر']].map(p =>
       '<button type="button" class="an-period' + (devPeriod === p[0] ? ' active' : '') + '" data-dev-period="' + p[0] + '">' + p[1] + '</button>').join('');
-    visitsBlock =
+    visitsTop =
       anCard('📈 الزوار يوميًا (آخر 30 يومًا)', lineChart(v.days, 'gVisits'),
-        'كل زائر يُحسب مرة واحدة في اليوم. التسجيل يبدأ من تاريخ رفع التحديث فقط.') +
+        'كل زائر يُحسب مرة واحدة في اليوم. التسجيل يبدأ من تاريخ رفع التحديث فقط.');
+    visitsBlock =
       anCard('🔥 أكثر الصفحات زيارة <span class="an-periods">' + periodBtns + '</span>', hBars(topPages(rankPeriod)),
         'عدد مرات فتح كل صفحة (تُحتسب مرة واحدة لكل زائر في الجلسة).') +
       anCard('📱💻 الهواتف مقابل الحواسيب <span class="an-periods">' + devBtns + '</span>', deviceChart(deviceCounts(devPeriod)),
@@ -552,6 +553,7 @@ function renderStats(){
   root.innerHTML =
     '<h2 class="admin-section-title">نظرة عامة</h2>' +
     '<div class="admin-stats-grid">' + visitorsCards + generalCards + '</div>' +
+    (visitsTop ? '<div style="margin-top:16px">' + visitsTop + '</div>' : '') +
     '<div class="an-grid">' + visitsBlock + '</div>' +
     '<div class="an-grid">' +
       anCard('👥 حسابات جديدة يوميًا (' + sumValues(users30) + ' خلال 30 يومًا)', lineChart(users30, 'gUsers')) +
