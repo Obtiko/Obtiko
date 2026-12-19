@@ -168,8 +168,8 @@
 
     /* بيانات المشاركة الاجتماعية: تُضاف للصفحات التي لا تملك og:image */
     if (!document.querySelector('meta[property="og:image"]')) {
-      [['property', 'og:image', SITE_ROOT + 'assets/og-cover.png?v=2'],
-       ['name', 'twitter:image', SITE_ROOT + 'assets/og-cover.png?v=2'],
+      [['property', 'og:image', SITE_ROOT + 'assets/og-cover.png?v=3'],
+       ['name', 'twitter:image', SITE_ROOT + 'assets/og-cover.png?v=3'],
        ['name', 'theme-color', '#000000']].forEach(function (m) {
         if (document.querySelector('meta[' + m[0] + '="' + m[1] + '"]')) return;
         var el = document.createElement('meta');
