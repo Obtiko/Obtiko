@@ -115,7 +115,7 @@
   /* ---------------------------------------------------------
      0ب. ضمان ظهور أيقونة Obtiko (favicon) في كل صفحة
      --------------------------------------------------------- */
-  var SITE_ROOT = 'https://obtiko.github.io/Obtiko/';
+  var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var BAC_VER = '10';

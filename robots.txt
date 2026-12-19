@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://obtiko.github.io/Obtiko/sitemap.xml
+Sitemap: https://obtiko-dz.pages.dev/sitemap.xml
