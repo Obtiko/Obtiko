@@ -118,7 +118,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '10';
+  var BAC_VER = '12';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -149,12 +149,12 @@
       icon.rel = 'icon';
       icon.type = 'image/png';
       icon.setAttribute('sizes', '256x256');
-      icon.href = SITE_ROOT + 'favicon.png?v=2';
+      icon.href = SITE_ROOT + 'favicon.png?v=3';
       document.head.appendChild(icon);
 
       var ico = document.createElement('link');
       ico.rel = 'shortcut icon';
-      ico.href = SITE_ROOT + 'favicon.ico?v=2';
+      ico.href = SITE_ROOT + 'favicon.ico?v=3';
       document.head.appendChild(ico);
     }
 
@@ -162,7 +162,7 @@
       var apple = document.createElement('link');
       apple.rel = 'apple-touch-icon';
       apple.setAttribute('sizes', '180x180');
-      apple.href = SITE_ROOT + 'apple-touch-icon.png?v=2';
+      apple.href = SITE_ROOT + 'apple-touch-icon.png?v=3';
       document.head.appendChild(apple);
     }
 
