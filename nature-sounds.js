@@ -90,7 +90,17 @@ var CSS =
 '@keyframes nsDrop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(5px);opacity:0}}' +
 '.ns-wl{animation:nsDash 2.4s linear infinite}.ns-w2{animation-duration:3s;animation-delay:-.8s}.ns-w3{animation-duration:2s;animation-delay:-1.2s}@keyframes nsDash{to{stroke-dashoffset:-68}}' +
 '.ns-flake{transform-origin:20px 20px;animation:nsSpin 12s linear infinite}@keyframes nsSpin{to{transform:rotate(360deg)}}' +
-'@media (prefers-reduced-motion:reduce){.ns-art *{animation:none!important}.ns-panel{transition:none}}';
+'.ns-fab{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:4600;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;padding:0;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--blue,#38bdf8),#1e7fd6);box-shadow:0 8px 24px rgba(56,189,248,.45),0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);' +
+  'opacity:0;visibility:hidden;pointer-events:none;transform:translateY(18px) scale(.5);' +
+  'transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .25s ease,visibility 0s linear .35s,box-shadow .25s ease}' +
+'.ns-fab.show{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .3s ease,visibility 0s,box-shadow .25s ease}' +
+'.ns-fab:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 12px 30px rgba(56,189,248,.55),0 4px 14px rgba(0,0,0,.35)}.ns-fab:active{transform:scale(.92)}.ns-fab:focus-visible{outline:2px solid #fff;outline-offset:3px}' +
+'.ns-fab::before,.ns-fab::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--blue,#38bdf8);opacity:0;pointer-events:none;animation:nsFabRing 3.6s ease-out infinite}' +
+'.ns-fab::after{display:none}' +
+'@keyframes nsFabRing{0%{transform:scale(1);opacity:.35}70%,100%{transform:scale(1.3);opacity:0}}' +
+'.ns-fab svg{position:relative;width:26px;height:26px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}' +
+'@media (max-width:480px){.ns-fab{left:12px;width:50px;height:50px}}' +
+'@media (prefers-reduced-motion:reduce){.ns-art *,.ns-fab svg,.ns-fab::before,.ns-fab::after{animation:none!important}.ns-panel{transition:none}}';
 
 /* ---------- الحالة ---------- */
 var panel, listEl, errEl, rangeEl, cur = null, audios = {}, fadeT = {}, vol = 0.7, open = false;
@@ -167,9 +177,14 @@ function place() {
   var b = anchorBtn(), w = Math.min(250, window.innerWidth - 20), left, top = 76;
   if (b) {
     var r = b.getBoundingClientRect();
-    left = r.left + r.width / 2 - w / 2;
-    top = Math.max(r.bottom + 10, 70);
-    if (r.bottom < 0 || r.top > window.innerHeight) top = 76;
+    if (b.classList.contains('ns-fab')) {
+      left = r.left;
+      top = Math.max(10, r.top - panel.offsetHeight - 10);
+    } else {
+      left = r.left + r.width / 2 - w / 2;
+      top = Math.max(r.bottom + 10, 70);
+      if (r.bottom < 0 || r.top > window.innerHeight) top = 76;
+    }
   } else left = (window.innerWidth - w) / 2;
   left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
   panel.style.left = left + 'px';
@@ -198,7 +213,27 @@ function mark() {
     c.classList.toggle('on', cur === s.id);
     c.setAttribute('aria-pressed', cur === s.id ? 'true' : 'false');
   });
-  var b = mainBtn(); if (b) b.classList.toggle('playing', !!cur);
+  var b = ensureTopBtn();
+  if (b) {
+    b.classList.toggle('playing', !!cur);
+    if (cur) { void b.offsetWidth; b.classList.add('show'); }
+    else b.classList.remove('show');
+  }
+}
+
+/* زر السماعات العائم (أسفل اليسار): يظهر فقط أثناء تشغيل صوت طبيعي، ويعمل مثل زر القارئ تمامًا
+   (يفتح/يغلق لوحة الأصوات). مفيد بعد الخروج من القارئ حيث تبقى الأصوات تعمل. */
+function ensureTopBtn() {
+  var b = mainBtn();
+  if (b) return b;
+  if (!document.body) return null;
+  b = document.createElement('button');
+  b.type = 'button'; b.id = 'bacNatureBtn'; b.className = 'ns-fab';
+  b.setAttribute('aria-label', 'أصوات طبيعية للتركيز'); b.title = 'أصوات طبيعية للتركيز';
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1v-7h3zM3 19a2 2 0 0 0 2 2h1v-7H3z"/></svg>';
+  b.addEventListener('click', toggle);
+  document.body.appendChild(b);
+  return b;
 }
 
 function pauseSound(id) {
@@ -237,9 +272,13 @@ function makeAudio(s) {
   return a;
 }
 
+function closeIfOutsideReader() {
+  if (!document.querySelector('.bac-rd.open')) close();
+}
+
 function toggleSound(id) {
   showErr('');
-  if (cur === id) { var old = cur; cur = null; pauseSound(old); mark(); return; }
+  if (cur === id) { var old = cur; cur = null; pauseSound(old); mark(); closeIfOutsideReader(); return; }
   if (cur) pauseSound(cur);
   var s = byId(id); if (!s) return;
   var a = audios[id] || (audios[id] = makeAudio(s));
@@ -265,6 +304,7 @@ function stopAll() {
   var old = cur; cur = null;
   if (old) pauseSound(old);
   mark();
+  closeIfOutsideReader();
 }
 
 /* ---------- فتح / إغلاق ---------- */
