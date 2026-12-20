@@ -119,6 +119,14 @@
   padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;
 }
 
+/* ---- منشورات المسؤول ---- */
+.admin-compose{margin-bottom:26px}
+.admin-compose textarea{resize:vertical;min-height:80px}
+.admin-item.is-mine{border-color:#a463ff;background:linear-gradient(135deg,rgba(164,99,255,.14),var(--card-bg) 65%)}
+.admin-item.is-mine .admin-item-author,.admin-item.is-mine .admin-item-text{color:#a463ff}
+.admin-item.is-mine .admin-item-text{font-weight:bold}
+.admin-mine-badge{display:inline-flex;padding:3px 8px;border-radius:999px;background:#a463ff;color:#fff;font-size:10px;margin-inline-start:6px}
+
 /* ---- توست بسيط ---- */
 #adminToast{position:fixed;bottom:24px;left:0;right:0;display:flex;justify-content:center;z-index:3000;pointer-events:none}
 #adminToast .admin-toast-box{

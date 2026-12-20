@@ -21,11 +21,13 @@ var BAC_BRANCHES = {
         enabled: true,
         subjects: [
             { name: "علوم الطبيعة والحياة", coef: 6 },
-            { name: "الرياضيات", coef: 5 },
             { name: "العلوم الفيزيائية", coef: 5 },
-            { name: "اللغة العربية وآدابها", coef: 2 },
-            { name: "اللغة الإنجليزية", coef: 3 },
-            { name: "التاريخ", coef: 2 },
+            { name: "الرياضيات", coef: 5 },
+            { name: "اللغة العربية وآدابها", coef: 3 },
+            { name: "الفلسفة", coef: 2 },
+            { name: "اللغة الفرنسية", coef: 2 },
+            { name: "اللغة الإنجليزية", coef: 2 },
+            { name: "التاريخ والجغرافيا", coef: 2 },
             { name: "العلوم الإسلامية", coef: 2 },
             { name: "التربية البدنية والرياضية", coef: 1 }
         ]
@@ -35,12 +37,14 @@ var BAC_BRANCHES = {
         name: "رياضيات",
         enabled: true,
         subjects: [
-            { name: "الرياضيات", coef: 8 },
+            { name: "الرياضيات", coef: 7 },
             { name: "العلوم الفيزيائية", coef: 6 },
-            { name: "الإعلام الآلي", coef: 3 },
-            { name: "اللغة الإنجليزية", coef: 3 },
+            { name: "اللغة العربية وآدابها", coef: 3 },
             { name: "علوم الطبيعة والحياة", coef: 2 },
-            { name: "التاريخ", coef: 2 },
+            { name: "الفلسفة", coef: 2 },
+            { name: "اللغة الفرنسية", coef: 2 },
+            { name: "اللغة الإنجليزية", coef: 2 },
+            { name: "التاريخ والجغرافيا", coef: 2 },
             { name: "العلوم الإسلامية", coef: 2 },
             { name: "التربية البدنية والرياضية", coef: 1 }
         ]
@@ -50,13 +54,14 @@ var BAC_BRANCHES = {
         name: "تقني رياضي",
         enabled: true,
         subjects: [
-            { name: "التكنولوجيا (حسب التخصص)", coef: 7 },
+            { name: "التكنولوجيا", coef: 7 },
             { name: "الرياضيات", coef: 6 },
             { name: "العلوم الفيزيائية", coef: 6 },
             { name: "اللغة العربية وآدابها", coef: 3 },
-            { name: "الإعلام الآلي", coef: 2 },
-            { name: "اللغة الإنجليزية", coef: 3 },
-            { name: "التاريخ", coef: 2 },
+            { name: "الفلسفة", coef: 2 },
+            { name: "اللغة الفرنسية", coef: 2 },
+            { name: "اللغة الإنجليزية", coef: 2 },
+            { name: "التاريخ والجغرافيا", coef: 2 },
             { name: "العلوم الإسلامية", coef: 2 },
             { name: "التربية البدنية والرياضية", coef: 1 }
         ]
@@ -69,28 +74,20 @@ var BAC_BRANCHES = {
             { name: "التسيير المحاسبي والمالي", coef: 6 },
             { name: "الاقتصاد والمناجمنت", coef: 5 },
             { name: "الرياضيات", coef: 5 },
-            { name: "التاريخ والجغرافيا", coef: 3 },
             { name: "اللغة العربية وآدابها", coef: 3 },
-            { name: "القانون", coef: 2 },
-            { name: "اللغة الإنجليزية", coef: 3 },
+            { name: "التاريخ والجغرافيا", coef: 4 },
+            { name: "الفلسفة", coef: 2 },
+            { name: "اللغة الفرنسية", coef: 2 },
+            { name: "اللغة الإنجليزية", coef: 2 },
             { name: "العلوم الإسلامية", coef: 2 },
             { name: "التربية البدنية والرياضية", coef: 1 }
         ]
-    },
-
-    /* شعبة الإعلام الآلي: غير مفعلة، بدون معاملات مخترعة.
-       عند توفر المعاملات الرسمية مستقبلًا: تُضاف داخل subjects
-       ويُغيَّر enabled إلى true فقط. */
-    info: {
-        name: "الإعلام الآلي",
-        enabled: false,
-        subjects: []
     }
 
 };
 
-var BRANCH_ORDER = ["science", "math", "technical", "economy", "info"];
-var STORAGE_PREFIX = "obtiko_calc_marks_";
+var BRANCH_ORDER = ["science", "math", "technical", "economy"];
+var STORAGE_PREFIX = "obtiko_calc_marks_v2_";
 
 /* ---------------------------------------------------------
    2. أدوات مساعدة

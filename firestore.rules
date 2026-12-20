@@ -9,41 +9,48 @@ service cloud.firestore {
     function notBanned() {
       return !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.banned == true);
     }
+    // رابط ملف مرفوع فعلاً إلى Firebase Storage داخل مجلد المستخدم نفسه فقط
+    function ownStorageUrl(url) {
+      return url is string
+        && url.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/bacorbit-c5d67\\.(firebasestorage\\.app|appspot\\.com)/o/summaries%2F' + request.auth.uid + '%2F[^/?]+\\?.*$');
+    }
+    // البلاغ لا يُحتسب إلا من حساب مضى على إنشائه 24 ساعة (يُبطئ الحسابات الوهمية)
+    function oldEnoughAccount() {
+      return request.time > get(/databases/$(database)/documents/users/$(request.auth.uid))
+                              .data.get('createdAt', timestamp.date(2020, 1, 1)) + duration.value(1, 'd');
+    }
 
-    // ───────── admins: قراءة الحساب لنفسه فقط، ولا كتابة من أي عميل ─────────
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // ───────── users ─────────
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == uid && request.resource.data.banned == false;
-      // الحظر بعد 3 بلاغات يتم من المتصفح (قيد قائم): الحقول المسموحة فقط وبقيمة banned = true
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned','bannedAt','bannedFor'])
-        && request.resource.data.banned == true;
+      // الحظر ورفع الحظر: للأدمن فقط (كان مسموحاً لأي مستخدم حظر أي شخص)
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned','bannedAt','bannedFor']);
       allow delete: if false;
     }
 
-    // ───────── forumPosts (منشورات وردود) ─────────
     match /forumPosts/{postId} {
       allow read: if signedIn();
 
-      allow create: if signedIn() && notBanned()
+      // الأدمن يُعفى من فحص الحظر: حسابه (بالبريد) قد لا تكون له وثيقة في users،
+      // وفحص notBanned() كان سيرفض نشره في هذه الحالة.
+      allow create: if signedIn() && (isAdmin() || notBanned())
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.deleted == false
         && request.resource.data.removed == false
         && request.resource.data.reportCount == 0;
 
       allow update: if isAdmin()
-        // (1) صاحب المحتوى: حذف منطقي فقط
         || (signedIn() && resource.data.uid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
             && request.resource.data.deleted == true)
-        // (2) غير صاحبه: بلاغ واحد فقط، مرة واحدة لكل حساب
         || (signedIn() && resource.data.uid != request.auth.uid
+            && oldEnoughAccount()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportCount','reports','removed'])
             && request.resource.data.reportCount == resource.data.reportCount + 1
             && !(request.auth.uid in resource.data.reports)
@@ -51,45 +58,40 @@ service cloud.firestore {
             && request.resource.data.reports.size() == resource.data.reports.size() + 1
             && request.resource.data.removed == (request.resource.data.reportCount >= 3));
 
-      // حذف فعلي: الأدمن، أو صاحب الرد (الردود فقط، أي parentId غير null). لا أحد يحذف ردود غيره.
       allow delete: if isAdmin()
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.parentId != null);
     }
 
-    // ───────── notifications ─────────
     match /notifications/{nid} {
-      // يقرأ المستخدم إشعاراته فقط
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
 
       allow create: if signedIn() && (
-        // إشعار رد في المنتدى: يُنشئه كاتب الرد فقط، لصاحب الموضوع الفعلي، ومعرّفه ثابت fr_<replyId> (يمنع التكرار والتزوير)
         (request.resource.data.type == 'forum_reply'
           && nid == 'fr_' + request.resource.data.replyId
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.uid != request.auth.uid
           && request.resource.data.read == false
+          // الرابط يجب أن يكون رابط منشور في منتدى الموقع فقط (يمنع javascript: والمواقع المزيفة)
+          && request.resource.data.link is string
+          && request.resource.data.link.matches('^https://(obtiko-dz\\.pages\\.dev|obtiko\\.github\\.io/Obtiko)/chat\\.html#post-[A-Za-z0-9]+$')
           && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.replyId)).data.uid == request.auth.uid
           && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.replyId)).data.parentId == request.resource.data.postId
           && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)).data.uid == request.resource.data.uid)
-        // تذكير «الدراسة لاحقًا»: للمستخدم نفسه فقط
         || (request.resource.data.type == 'study_reminder'
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.fromUid == request.auth.uid)
       );
 
-      // المستلم: تعليم كمقروء فقط (وتحديث تذكيراته الخاصة)
       allow update: if signedIn() && resource.data.uid == request.auth.uid && (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         || (resource.data.type == 'study_reminder' && request.resource.data.uid == request.auth.uid)
       );
 
-      // الحذف: المستلم، أو كاتب الرد (لإزالة إشعار رد حذفه)، أو الأدمن
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid
                                       || resource.data.fromUid == request.auth.uid
                                       || isAdmin());
     }
 
-    // ───────── savedLessons (الدراسة لاحقًا) ─────────
     match /savedLessons/{sid} {
       allow get: if signedIn() && (resource == null || resource.data.uid == request.auth.uid);
       allow list: if signedIn() && resource.data.uid == request.auth.uid;
@@ -97,17 +99,18 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // ───────── summaries (الملخصات والملفات) ─────────
     match /summaries/{sid} {
       allow read: if signedIn() && (isAdmin()
                                     || resource.data.submitterUid == request.auth.uid
                                     || resource.data.status == 'approved');
       allow create: if signedIn() && request.resource.data.submitterUid == request.auth.uid
-                       && request.resource.data.status == 'pending';
+                       && request.resource.data.status == 'pending'
+                       && ownStorageUrl(request.resource.data.fileUrl)
+                       && request.resource.data.title is string && request.resource.data.title.size() <= 200
+                       && request.resource.data.note is string && request.resource.data.note.size() <= 1000;
       allow update, delete: if isAdmin();
     }
 
-    // ───────── visits (الإحصائيات) ─────────
     match /visits/{vid} {
       allow read: if isAdmin();
       allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid

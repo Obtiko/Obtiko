@@ -26,7 +26,8 @@ let db = null, auth = null, meUid = null;
 let postsData = [];
 let summariesData = [];
 let usersCount = 0;
-let loginError = ''; /* تبقى رسالة الخطأ ظاهرة بعد تسجيل الخروج التلقائي */
+let loginError = '';
+const ADMIN_NAME = 'مسؤول Obtiko'; /* الاسم الذي يظهر به المسؤول في المنتدى */ /* تبقى رسالة الخطأ ظاهرة بعد تسجيل الخروج التلقائي */
 
 /* ═══════════ أدوات عامة ═══════════ */
 /* لا يُعرض رابط الملف للأدمن إلا إذا كان رابط Firebase Storage الحقيقي لمشروعنا.
@@ -126,7 +127,8 @@ function initTabs(){
 /* ═══════════ إدارة المنتدى ═══════════ */
 function buildForumItem(p, isReply){
   const div = document.createElement('div');
-  div.className = 'admin-item' + (isReply ? ' is-reply' : '');
+  const mine = !!(meUid && p.uid === meUid);
+  div.className = 'admin-item' + (isReply ? ' is-reply' : '') + (mine ? ' is-mine' : '');
 
   let badges = '';
   if(p.removed) badges += '<span class="admin-item-badge danger">⚠️ مخفي بانتظار مراجعتك</span>';
@@ -135,17 +137,21 @@ function buildForumItem(p, isReply){
 
   div.innerHTML =
     '<div class="admin-item-head">' +
-      '<span class="admin-item-author">' + esc(p.name || 'غير معروف') + (isReply ? ' <small style="color:var(--footer-text)">(رد)</small>' : '') + '</span>' +
+      '<span class="admin-item-author">' + (mine ? esc(ADMIN_NAME) + '<span class="admin-mine-badge">مسؤول</span>' : esc(p.name || 'غير معروف')) + (isReply ? ' <small style="color:var(--footer-text)">(رد)</small>' : '') + '</span>' +
       '<span class="admin-item-date">' + fmtDate(ts(p.createdAt)) + '</span>' +
     '</div>' +
     (badges ? '<div style="margin-bottom:8px">' + badges + '</div>' : '') +
     '<div class="admin-item-text">' + (p.text ? esc(p.text) : '<span style="color:var(--footer-text)">(بدون نص، مرفق فقط)</span>') + '</div>' +
     '<div class="admin-item-actions">' +
+      (!isReply && !p.deleted ? '<button type="button" class="admin-btn" data-reply-toggle="' + p.id + '">💬 رد باسم المسؤول</button>' : '') +
       (p.removed ? '<button type="button" class="admin-btn" data-restore-post="' + p.id + '">↩ استعادة (البلاغات كيدية)</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn danger" data-del-post="' + p.id + '">🗑 حذف نهائي</button>' : '') +
-      (p.uid ? '<button type="button" class="admin-btn danger" data-ban-user="' + esc(p.uid) + '" data-ban-post="' + p.id + '">' +
+      (p.uid && !mine ? '<button type="button" class="admin-btn danger" data-ban-user="' + esc(p.uid) + '" data-ban-post="' + p.id + '">' +
         (isUserBanned(p.uid) ? '✅ رفع الحظر عن صاحبه' : '🚫 حظر صاحبه') + '</button>' : '') +
-    '</div>';
+    '</div>' +
+    (!isReply ? '<div class="admin-reject-box" data-reply-box="' + p.id + '">' +
+      '<input type="text" class="admin-reject-input" data-reply-input="' + p.id + '" placeholder="اكتب ردك…">' +
+      '<button type="button" class="admin-btn" data-reply-confirm="' + p.id + '">إرسال الرد</button></div>' : '');
 
   return div;
 }
@@ -170,6 +176,39 @@ function renderForum(){
 function isUserBanned(uid){
   const u = usersDocs.find(x => x.id === uid);
   return !!(u && u.banned === true);
+}
+
+async function publishAdminPost(parentId, text, btn){
+  text = (text || '').trim();
+  if(!text){ toast('اكتب نصًا أولًا', 'err'); return false; }
+  if(btn) btn.disabled = true;
+  try{
+    const ref = await db.collection('forumPosts').add({
+      text: text, attachments: [], parentId: parentId || null,
+      uid: meUid, name: ADMIN_NAME,
+      reports: {}, reportCount: 0, removed: false, deleted: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    /* إشعار صاحب المنشور الأصلي عند الرد (نفس صيغة إشعارات المنتدى) */
+    const parent = parentId ? postsData.find(x => x.id === parentId) : null;
+    if(parent && parent.uid && parent.uid !== meUid){
+      db.collection('notifications').doc('fr_' + ref.id).set({
+        uid: parent.uid, type: 'forum_reply',
+        title: '🔔 ' + ADMIN_NAME + ' رد على موضوعك في المنتدى',
+        body: text.slice(0, 300), postExcerpt: (parent.text || '').slice(0, 80),
+        link: new URL('chat.html#post-' + parentId, location.href).href,
+        fromUid: meUid, fromName: ADMIN_NAME, postId: parentId, replyId: ref.id,
+        read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function(){});
+    }
+    toast('تم النشر ✅');
+    return true;
+  }catch(err){
+    toast('تعذّر النشر: ' + (err.message || 'خطأ غير معروف'), 'err');
+    return false;
+  }finally{
+    if(btn) btn.disabled = false;
+  }
 }
 
 async function restorePost(id){
@@ -570,6 +609,28 @@ document.addEventListener('click', async (e) => {
 
   const devBtn = e.target.closest('[data-dev-period]');
   if(devBtn){ devPeriod = parseInt(devBtn.dataset.devPeriod, 10) || 30; renderStats(); return; }
+
+  const postBtn = e.target.closest('#adminPostBtn');
+  if(postBtn){
+    const box = $('#adminPostText');
+    if(await publishAdminPost(null, box.value, postBtn)) box.value = '';
+    return;
+  }
+
+  const replyToggle = e.target.closest('[data-reply-toggle]');
+  if(replyToggle){
+    const rb = document.querySelector('[data-reply-box="' + replyToggle.dataset.replyToggle + '"]');
+    if(rb) rb.classList.toggle('show');
+    return;
+  }
+
+  const replyConfirm = e.target.closest('[data-reply-confirm]');
+  if(replyConfirm){
+    const pid = replyConfirm.dataset.replyConfirm;
+    const inp = document.querySelector('[data-reply-input="' + pid + '"]');
+    if(await publishAdminPost(pid, inp ? inp.value : '', replyConfirm) && inp) inp.value = '';
+    return;
+  }
 
   const restoreBtn = e.target.closest('[data-restore-post]');
   if(restoreBtn){ restorePost(restoreBtn.dataset.restorePost); return; }
