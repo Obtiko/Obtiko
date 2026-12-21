@@ -57,6 +57,9 @@ try{ var t=localStorage.getItem('obtiko_theme'); if(t==='light') document.docume
 .post.removed-content{border-style:dashed;border-color:var(--danger);background:var(--danger-bg)}
 .banned-icon{width:72px;height:72px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:34px;border-radius:50%;background:var(--danger-bg);border:2px solid var(--danger)}
 .mode-note{max-width:800px;margin:0 auto 16px;padding:9px 14px;border:1px dashed var(--gold);border-radius:12px;color:var(--gold-dark);background:rgba(255,210,77,.08);font-size:12.5px;text-align:center;line-height:1.7;display:none}
+.pin-label{color:var(--gold-dark);font-weight:bold;font-size:13px;margin-bottom:10px}
+.post.post-pinned{border-color:var(--gold)}
+.pin-go{color:var(--accent);font-size:13px;font-weight:bold}
 .post.post-admin{border-color:#a463ff;background:linear-gradient(135deg,rgba(164,99,255,.14),var(--card-bg) 65%);box-shadow:0 0 0 1px rgba(164,99,255,.35),0 8px 26px rgba(0,0,0,.18)}
 .reply.post-admin{border-color:#a463ff;background:linear-gradient(135deg,rgba(164,99,255,.16),var(--bg) 70%)}
 .post-admin .post-author{color:#a463ff}
@@ -286,9 +289,15 @@ const FB={
     this.db.collection('users').doc(me.uid).onSnapshot(s=>{ if(s.exists) cb(s.data()); });
   },
   listen(cb){
+    let recent=[], pinned=[];
+    const toList=s=>s.docs.map(x=>Object.assign({id:x.id},x.data()));
+    const emit=()=>{ const m=new Map(); pinned.concat(recent).forEach(p=>m.set(p.id,p)); cb([...m.values()]); };
     this.db.collection('forumPosts').orderBy('createdAt','desc').limit(300)
-      .onSnapshot(s=>cb(s.docs.map(x=>Object.assign({id:x.id},x.data()))),
+      .onSnapshot(s=>{ recent=toList(s); emit(); },
         err=>{ $('#mainError').textContent='تعذّر تحميل التعليقات: '+err.message; $('#mainError').style.display='block'; });
+    /* المثبّتة تُجلب وحدها حتى لا تختفي عندما تصبح قديمة */
+    this.db.collection('forumPosts').where('pinned','==',true)
+      .onSnapshot(s=>{ pinned=toList(s); emit(); }, err=>console.warn(err));
   },
   async upload(file){
     const r=this.storage.ref().child('forum/'+me.uid+'/'+Date.now()+'_'+file.name.replace(/[^\w.\-]/g,'_'));
@@ -538,7 +547,25 @@ function renderForum(){
   const list=$('#postsList'); list.innerHTML='';
   const tops=postsData.filter(p=>!p.parentId).sort((a,b)=>ts(b.createdAt)-ts(a.createdAt));
   $('#emptyState').style.display=tops.length?'none':'block';
-  tops.forEach(p=>list.appendChild(buildPost(p)));
+  const isPinned=p=>p.pinned===true && !p.deleted && !p.removed;
+  const pins=postsData.filter(isPinned).sort((a,b)=>ts(b.pinnedAt)-ts(a.pinnedAt));
+  pins.forEach(p=>{
+    let art;
+    if(!p.parentId){ art=buildPost(p); }
+    else{ /* ردّ مثبّت: نسخة منه في الأعلى مع رابط لموضوعه */
+      art=document.createElement('article');
+      art.className='post'+(isAdm(p)?' post-admin':'');
+      art.innerHTML='<div class="post-head"><span class="post-author">'+esc(p.name)+(isAdm(p)?ADM_BADGE:'')
+        +'</span><span class="post-date">'+timeAgo(ts(p.createdAt))+'</span></div>'
+        +(p.text?'<div class="post-text">'+esc(p.text)+'</div>':'')
+        +attachmentsHTML(p.attachments)
+        +'<a class="pin-go" href="#post-'+esc(p.parentId)+'">عرض الموضوع ⬅</a>';
+    }
+    art.classList.add('post-pinned');
+    art.insertAdjacentHTML('afterbegin','<div class="pin-label">📌 رسالة مثبّتة</div>');
+    list.appendChild(art);
+  });
+  tops.filter(p=>!isPinned(p)).forEach(p=>list.appendChild(buildPost(p)));
   /* استرجاع المسودات (نص + معاينات) بعد كل إعادة رسم */
   drafts.forEach((d,key)=>{
     const ta=document.querySelector('[data-draft="'+key+'"]'); if(ta) ta.value=d.text;

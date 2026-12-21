@@ -342,6 +342,7 @@ function toggleTopic(opt, id) {
 
 /* تتحدث الواجهة فورًا، والكتابة تُرسل في الخلفية؛ عند الرفض نتراجع ونُظهر السبب */
 function addItem(id, data, link, newTab, msg) {
+    if (data.kind === 'topic' && window.BacPdf) window.BacPdf.save(link);
   var ref = docRef(id);
   removeReminderNotif(id);
   saved.set(id, data); refreshButton(); toast(msg);
@@ -356,6 +357,7 @@ function addItem(id, data, link, newTab, msg) {
 }
 function removeItem(id, msg) {
   var old = saved.get(id);
+    if (old && old.kind === 'topic' && window.BacPdf) window.BacPdf.remove(old.targetUrl);
   saved.delete(id); refreshButton(); toast(msg);
   removeReminderNotif(id);
   docRef(id).delete().catch(function (err) {

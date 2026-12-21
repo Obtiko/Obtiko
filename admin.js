@@ -133,6 +133,7 @@ function buildForumItem(p, isReply){
   div.className = 'admin-item' + (isReply ? ' is-reply' : '') + (mine ? ' is-mine' : '');
 
   let badges = '';
+  if(p.pinned) badges += '<span class="admin-item-badge">📌 مثبّت</span>';
   if(p.removed) badges += '<span class="admin-item-badge danger">⚠️ مخفي بانتظار مراجعتك</span>';
   if(p.deleted) badges += '<span class="admin-item-badge danger">🗑️ محذوف</span>';
   if(p.reportCount) badges += '<span class="admin-item-badge">🚩 ' + p.reportCount + ' بلاغ</span>';
@@ -145,6 +146,7 @@ function buildForumItem(p, isReply){
     (badges ? '<div style="margin-bottom:8px">' + badges + '</div>' : '') +
     '<div class="admin-item-text">' + (p.text ? esc(p.text) : '<span style="color:var(--footer-text)">(بدون نص، مرفق فقط)</span>') + '</div>' +
     '<div class="admin-item-actions">' +
+      (!p.deleted ? '<button type="button" class="admin-btn" data-pin-post="' + p.id + '">' + (p.pinned ? '📌 إلغاء التثبيت' : '📌 تثبيت') + '</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn" data-reply-toggle="' + p.id + '">💬 رد باسم المسؤول</button>' : '') +
       (p.removed ? '<button type="button" class="admin-btn" data-restore-post="' + p.id + '">↩ استعادة (البلاغات كيدية)</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn danger" data-del-post="' + p.id + '">🗑 حذف نهائي</button>' : '') +
@@ -214,6 +216,20 @@ async function publishAdminPost(targetId, text, btn){
     return false;
   }finally{
     if(btn) btn.disabled = false;
+  }
+}
+
+async function togglePin(id){
+  const p = postsData.find(x => x.id === id);
+  if(!p) return;
+  const pin = !p.pinned;
+  try{
+    await db.collection('forumPosts').doc(id).update(pin
+      ? { pinned: true, pinnedAt: firebase.firestore.FieldValue.serverTimestamp() }
+      : { pinned: false });
+    toast(pin ? 'تم التثبيت 📌' : 'تم إلغاء التثبيت');
+  }catch(err){
+    toast('تعذّرت العملية: ' + (err.message || 'خطأ غير معروف'), 'err');
   }
 }
 
@@ -703,6 +719,9 @@ document.addEventListener('click', async (e) => {
     if(await publishAdminPost(pid, inp ? inp.value : '', replyConfirm) && inp) inp.value = '';
     return;
   }
+
+  const pinBtn = e.target.closest('[data-pin-post]');
+  if(pinBtn){ togglePin(pinBtn.dataset.pinPost); return; }
 
   const restoreBtn = e.target.closest('[data-restore-post]');
   if(restoreBtn){ restorePost(restoreBtn.dataset.restorePost); return; }
