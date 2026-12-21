@@ -57,6 +57,11 @@ try{ var t=localStorage.getItem('obtiko_theme'); if(t==='light') document.docume
 .post.removed-content{border-style:dashed;border-color:var(--danger);background:var(--danger-bg)}
 .banned-icon{width:72px;height:72px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:34px;border-radius:50%;background:var(--danger-bg);border:2px solid var(--danger)}
 .mode-note{max-width:800px;margin:0 auto 16px;padding:9px 14px;border:1px dashed var(--gold);border-radius:12px;color:var(--gold-dark);background:rgba(255,210,77,.08);font-size:12.5px;text-align:center;line-height:1.7;display:none}
+.post.post-admin{border-color:#a463ff;background:linear-gradient(135deg,rgba(164,99,255,.14),var(--card-bg) 65%);box-shadow:0 0 0 1px rgba(164,99,255,.35),0 8px 26px rgba(0,0,0,.18)}
+.reply.post-admin{border-color:#a463ff;background:linear-gradient(135deg,rgba(164,99,255,.16),var(--bg) 70%)}
+.post-admin .post-author{color:#a463ff}
+.post-admin>.post-text,.post-admin.reply>.post-text{color:#a463ff;font-weight:bold}
+.admin-badge{display:inline-flex;align-items:center;margin-right:5px;padding:3px 8px;border-radius:999px;background:#a463ff;color:#fff;font-size:10px;vertical-align:middle}
 #toast{position:fixed;bottom:24px;left:0;right:0;display:flex;justify-content:center;z-index:3000;pointer-events:none}
 #toast .toast-box{background:var(--card-bg);border:2px solid var(--accent);color:var(--accent);padding:12px 24px;border-radius:14px;font-weight:bold;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transform:translateY(15px);transition:opacity .3s ease,transform .3s ease,border-color .35s ease,color .35s ease;max-width:90%;text-align:center}
 #toast.show .toast-box{opacity:1;transform:translateY(0)}
@@ -486,10 +491,13 @@ function replyFormHTML(pid){
     +'<button type="button" class="submit-btn" data-reply-submit="'+pid+'">إرسال الرد ➜</button>'
     +'</div></div>';
 }
+const ADMIN_NAME='مسؤول Obtiko';
+function isAdm(x){ return x.isAdmin===true || x.name===ADMIN_NAME; }
+const ADM_BADGE=' <span class="admin-badge">مسؤول</span>';
 function replyHTML(r){
   const mine=r.uid===me.uid;
-  let h='<div class="reply'+(mine?' post-mine':'')+'">';
-  h+='<div class="post-head"><span class="post-author">'+esc(r.name)+(mine?' <span class="you-badge">أنت</span>':'')
+  let h='<div class="reply'+(mine?' post-mine':'')+(isAdm(r)?' post-admin':'')+'">';
+  h+='<div class="post-head"><span class="post-author">'+esc(r.name)+(mine?' <span class="you-badge">أنت</span>':'')+(isAdm(r)?ADM_BADGE:'')
     +'</span><span class="post-date">'+timeAgo(ts(r.createdAt))+'</span></div>';
   if(r.text) h+='<div class="post-text">'+esc(r.text)+'</div>';
   h+=attachmentsHTML(r.attachments);
@@ -499,13 +507,13 @@ function replyHTML(r){
 function buildPost(p){
   const mine=p.uid===me.uid;
   const art=document.createElement('article');
-  art.className='post'+(mine?' post-mine':'');
+  art.className='post'+(mine?' post-mine':'')+(isAdm(p)?' post-admin':'');
   art.id='post-'+p.id;
   if(p.removed){ art.classList.add('removed-content');
     art.innerHTML='<div class="content-note">⚠️ تمت إزالة هذا المحتوى تلقائياً بعد تلقيه '+MAX_REPORTS+' بلاغات من أعضاء مختلفين، وتم إقصاء صاحبه.</div>';
     return art; }
   if(p.deleted){ art.innerHTML='<div class="content-note">🗑️ تم حذف هذا التعليق.</div>'; return art; }
-  let h='<div class="post-head"><span class="post-author">'+esc(p.name)+(mine?' <span class="you-badge">أنت</span>':'')
+  let h='<div class="post-head"><span class="post-author">'+esc(p.name)+(mine?' <span class="you-badge">أنت</span>':'')+(isAdm(p)?ADM_BADGE:'')
     +'</span><span class="post-date">'+timeAgo(ts(p.createdAt))+'</span></div>';
   if(p.text) h+='<div class="post-text">'+esc(p.text)+'</div>';
   h+=attachmentsHTML(p.attachments);
