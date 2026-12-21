@@ -506,18 +506,30 @@ html .subjects.bac-masonry{display:flex;align-items:flex-start;gap:20px}
 /* style.css يطبّق حركة الدخول على .subjects > * فتومض الأعمدة الجديدة، فنعطّلها */
 html .subjects.bac-masonry > .bac-col{animation:none!important}
 
-/* زر «تغيير الشعبة»: أوضح وأبرز */
+/* زر «تغيير الشعبة»: محايد ومتناسق مع خلفية الموقع (بلا أخضر وبلا تدرّج) */
 html .bac-countdown-branch-action{margin-top:44px}
 html .bac-change-branch-link:not(.bac-save-branch-link){
   font-size:15px;font-weight:800;line-height:1.5;
   padding:12px 30px;border-radius:999px;
-  color:var(--accent);
-  border:1.5px solid var(--accent);
-  background:var(--accent-glow);
-  box-shadow:0 4px 18px var(--accent-glow);
+  color:var(--text);
+  background:rgba(255,255,255,.07);
+  border:1.5px solid rgba(255,255,255,.28);
+  box-shadow:0 4px 14px rgba(0,0,0,.35);
 }
 html .bac-change-branch-link:not(.bac-save-branch-link):hover{
-  color:#000;background:var(--accent);border-color:var(--accent);
-  transform:translateY(-2px) scale(1.04);
-  box-shadow:0 8px 26px var(--accent-glow);
+  color:var(--text);
+  background:rgba(255,255,255,.14);
+  border-color:rgba(255,255,255,.5);
+  transform:translateY(-2px);
+  box-shadow:0 6px 18px rgba(0,0,0,.45);
+}
+html[data-theme="light"] .bac-change-branch-link:not(.bac-save-branch-link){
+  background:rgba(0,0,0,.05);
+  border-color:rgba(0,0,0,.28);
+  box-shadow:0 4px 14px rgba(120,70,10,.12);
+}
+html[data-theme="light"] .bac-change-branch-link:not(.bac-save-branch-link):hover{
+  background:rgba(0,0,0,.1);
+  border-color:rgba(0,0,0,.5);
+  box-shadow:0 6px 18px rgba(120,70,10,.18);
 }
