@@ -26,6 +26,8 @@ let db = null, auth = null, meUid = null;
 let postsData = [];
 let summariesData = [];
 let usersCount = 0;
+let feedbackData = [];
+let feedbackState = 'loading'; /* loading | ok | error */
 let loginError = '';
 const ADMIN_NAME = 'مسؤول Obtiko'; /* الاسم الذي يظهر به المسؤول في المنتدى */ /* تبقى رسالة الخطأ ظاهرة بعد تسجيل الخروج التلقائي */
 
@@ -143,14 +145,14 @@ function buildForumItem(p, isReply){
     (badges ? '<div style="margin-bottom:8px">' + badges + '</div>' : '') +
     '<div class="admin-item-text">' + (p.text ? esc(p.text) : '<span style="color:var(--footer-text)">(بدون نص، مرفق فقط)</span>') + '</div>' +
     '<div class="admin-item-actions">' +
-      (!isReply && !p.deleted ? '<button type="button" class="admin-btn" data-reply-toggle="' + p.id + '">💬 رد باسم المسؤول</button>' : '') +
+      (!p.deleted ? '<button type="button" class="admin-btn" data-reply-toggle="' + p.id + '">💬 رد باسم المسؤول</button>' : '') +
       (p.removed ? '<button type="button" class="admin-btn" data-restore-post="' + p.id + '">↩ استعادة (البلاغات كيدية)</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn danger" data-del-post="' + p.id + '">🗑 حذف نهائي</button>' : '') +
       (p.uid && !mine ? '<button type="button" class="admin-btn danger" data-ban-user="' + esc(p.uid) + '" data-ban-post="' + p.id + '">' +
         (isUserBanned(p.uid) ? '✅ رفع الحظر عن صاحبه' : '🚫 حظر صاحبه') + '</button>' : '') +
     '</div>' +
-    (!isReply ? '<div class="admin-reject-box" data-reply-box="' + p.id + '">' +
-      '<input type="text" class="admin-reject-input" data-reply-input="' + p.id + '" placeholder="اكتب ردك…">' +
+    (!p.deleted ? '<div class="admin-reject-box" data-reply-box="' + p.id + '">' +
+      '<input type="text" class="admin-reject-input" data-reply-input="' + p.id + '" placeholder="' + (isReply ? 'اكتب ردك على هذا الرد…' : 'اكتب ردك…') + '">' +
       '<button type="button" class="admin-btn" data-reply-confirm="' + p.id + '">إرسال الرد</button></div>' : '');
 
   return div;
@@ -178,24 +180,26 @@ function isUserBanned(uid){
   return !!(u && u.banned === true);
 }
 
-async function publishAdminPost(parentId, text, btn){
+async function publishAdminPost(targetId, text, btn){
   text = (text || '').trim();
   if(!text){ toast('اكتب نصًا أولًا', 'err'); return false; }
+  /* targetId = الرسالة المردود عليها (منشور أو رد). الرد يُخزَّن دائمًا تحت المنشور الرئيسي */
+  const target = targetId ? postsData.find(x => x.id === targetId) : null;
+  const parentId = target ? (target.parentId || target.id) : null;
   if(btn) btn.disabled = true;
   try{
     const ref = await db.collection('forumPosts').add({
-      text: text, attachments: [], parentId: parentId || null,
+      text: text, attachments: [], parentId: parentId,
       uid: meUid, name: ADMIN_NAME,
       reports: {}, reportCount: 0, removed: false, deleted: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
-    /* إشعار صاحب المنشور الأصلي عند الرد (نفس صيغة إشعارات المنتدى) */
-    const parent = parentId ? postsData.find(x => x.id === parentId) : null;
-    if(parent && parent.uid && parent.uid !== meUid){
+    /* إشعار صاحب الرسالة التي رددتَ عليها */
+    if(target && target.uid && target.uid !== meUid){
       db.collection('notifications').doc('fr_' + ref.id).set({
-        uid: parent.uid, type: 'forum_reply',
-        title: '🔔 ' + ADMIN_NAME + ' رد على موضوعك في المنتدى',
-        body: text.slice(0, 300), postExcerpt: (parent.text || '').slice(0, 80),
+        uid: target.uid, type: 'forum_reply',
+        title: '🔔 ' + ADMIN_NAME + ' رد على ' + (target.parentId ? 'تعليقك' : 'موضوعك') + ' في المنتدى',
+        body: text.slice(0, 300), postExcerpt: (target.text || '').slice(0, 80),
         link: new URL('chat.html#post-' + parentId, location.href).href,
         fromUid: meUid, fromName: ADMIN_NAME, postId: parentId, replyId: ref.id,
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -602,6 +606,60 @@ function renderStats(){
 }
 const renderAnalytics = renderStats;
 
+/* ═══════════ آراء المستخدمين (استطلاع ألوان الموقع) ═══════════ */
+const FB_LABELS = { too_green: 'فيها أخضر فوق اللازم', cool: 'انتيك', other: 'حاجة أخرى' };
+
+function renderFeedback(){
+  const root = $('#feedbackBody');
+  if(!root) return;
+
+  if(feedbackState === 'loading'){
+    root.innerHTML = '<div class="admin-empty-note">جارٍ تحميل الآراء…</div>';
+    return;
+  }
+  if(feedbackState === 'error'){
+    root.innerHTML = anCard('📋 آراء المستخدمين', '',
+      'تعذّر قراءة مجموعة feedback. أضف قاعدتها إلى Firestore Rules كما في الشرح ثم أعد تحميل الصفحة.');
+    return;
+  }
+
+  const list = feedbackData.filter(f => f.poll === 'colors_v1');
+  const counts = { too_green: 0, cool: 0, other: 0 };
+  list.forEach(f => { if(counts[f.choice] !== undefined) counts[f.choice]++; });
+  const total = list.length;
+
+  const rows = Object.keys(FB_LABELS).map(k => ({
+    label: FB_LABELS[k] + (total ? ' (' + Math.round(counts[k] / total * 100) + '%)' : ''),
+    value: counts[k]
+  }));
+
+  const texts = list.filter(f => f.choice === 'other' && f.text)
+    .sort((a, b) => ts(b.createdAt) - ts(a.createdAt));
+
+  const textsHtml = texts.length
+    ? '<div class="admin-list">' + texts.map(f =>
+        '<div class="admin-item">' +
+          '<div class="admin-item-head"><span class="admin-item-author">رأي مستخدم</span>' +
+          '<span class="admin-item-date">' + fmtDate(ts(f.createdAt)) + '</span></div>' +
+          '<div class="admin-item-text">' + esc(f.text) + '</div>' +
+          '<div class="admin-item-actions"><button type="button" class="admin-btn danger" data-del-feedback="' + esc(f.id) + '">🗑 حذف</button></div>' +
+        '</div>').join('') + '</div>'
+    : '<div class="admin-empty-note">لا توجد آراء مكتوبة بعد.</div>';
+
+  root.innerHTML =
+    '<h2 class="admin-section-title">استطلاع: كيفاه جاتك ألوان الموقع؟</h2>' +
+    '<div class="admin-stats-grid">' +
+      statCard(total, 'إجمالي الآراء') +
+      statCard(counts.too_green, FB_LABELS.too_green) +
+      statCard(counts.cool, FB_LABELS.cool) +
+      statCard(counts.other, FB_LABELS.other) +
+    '</div>' +
+    '<div class="an-grid">' +
+      anCard('📊 توزيع الإجابات', hBars(rows), 'كل مستخدم (حساب مجهول لكل متصفح) يصوّت مرة واحدة فقط.') +
+    '</div>' +
+    '<h2 class="admin-section-title">💬 ملاحظات «حاجة أخرى»</h2>' + textsHtml;
+}
+
 /* ═══════════ الأحداث العامة (تفويض نقر واحد) ═══════════ */
 document.addEventListener('click', async (e) => {
   const periodBtn = e.target.closest('[data-rank-period]');
@@ -609,6 +667,18 @@ document.addEventListener('click', async (e) => {
 
   const devBtn = e.target.closest('[data-dev-period]');
   if(devBtn){ devPeriod = parseInt(devBtn.dataset.devPeriod, 10) || 30; renderStats(); return; }
+
+  const delFb = e.target.closest('[data-del-feedback]');
+  if(delFb){
+    if(!confirm('حذف هذا الرأي نهائيًا؟')) return;
+    try{
+      await db.collection('feedback').doc(delFb.dataset.delFeedback).delete();
+      toast('تم حذف الرأي 🗑️');
+    }catch(err){
+      toast('تعذّر الحذف: ' + (err.message || 'خطأ غير معروف'), 'err');
+    }
+    return;
+  }
 
   const postBtn = e.target.closest('#adminPostBtn');
   if(postBtn){
@@ -676,6 +746,18 @@ function initListeners(){
   if(listenersStarted) return;
   listenersStarted = true;
   loadVisits();
+  renderFeedback();
+
+  adminUnsubs.push(db.collection('feedback').orderBy('createdAt', 'desc').limit(500)
+    .onSnapshot(snap => {
+      feedbackData = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      feedbackState = 'ok';
+      renderFeedback();
+    }, err => {
+      console.error('feedback', err);
+      feedbackState = 'error';
+      renderFeedback();
+    }));
 
   adminUnsubs.push(db.collection('forumPosts').orderBy('createdAt', 'desc').limit(500)
     .onSnapshot(snap => {
