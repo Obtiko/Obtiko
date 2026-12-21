@@ -1,102 +1,166 @@
-/* ============================================================
-   Obtiko — service-worker.js
-   Service Worker بسيط يهدف بشكل أساسي لتمكين خاصية "تثبيت الموقع"
-   (PWA Install)، مع تخزين مؤقت خفيف لأصول الواجهة الأساسية فقط
-   (لا يخزن أي صفحات دروس أو ملفات PDF لتفادي استهلاك المساحة).
-   ============================================================ */
+/* Obtiko — service-worker.js : العمل بدون إنترنت.
+   رقم الإصدار يأتي من BAC_VER في script.js (المكان الوحيد الذي يُغيَّر). */
+var V = new URL(self.location.href).searchParams.get('v') || '0';
+var RUN = 'obtiko-run-1';      /* الصفحات والملفات: يبقى بين الإصدارات ويتحدّث */
+var PDFS = 'obtiko-pdfs';      /* ما حفظه المستخدم بنفسه: لا يُحذف أبدًا */
 
-/* رقم الإصدار يأتي من رابط التسجيل (service-worker.js?v=رقم) الذي يبنيه script.js
-   من المتغير BAC_VER — هو المكان الوحيد الذي يُغيَّر فيه الرقم. */
-var APP_VER = (new URLSearchParams(self.location.search)).get('v') || '0';
-var CACHE_NAME = 'obtiko-shell-v' + APP_VER;
-var CORE_ASSETS = [
-    './',
-    './index.html',
-    './style.css',
-    './script.js',
-    './manifest.json'
-];
+var PAGES = ['/', '/offline', '/chat', '/library', '/guidance', '/calculator', '/play', '/privacy', '/add-files',
+  '/study-later', '/submit-summary', '/Branches/1_math', '/Branches/1_science', '/Branches/1_technical', '/Branches/1_economy'];
+var SHELL = ('style.css background.css script.js calculator.js library.js library-books.js add-files.js submit-summary.js ' +
+  'favicon.png favicon.ico apple-touch-icon.png icon-192.png icon-512.png manifest.json assets/logo.png assets/logo2.png assets/bismillah.png')
+  .split(' ').map(function (f) { return '/' + f; });
+/* ملفات يحمّلها script.js برقم الإصدار */
+var LAZY = ('emoji-icons background icons reader firebase-shared notifications study-later nature-sounds sci-calc ' +
+  'physics-banners translate feedback-poll pwa').split(' ').map(function (f) { return '/' + f + '.js?v=' + V; });
+var FB = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+var CDN = [FB + 'app-compat.js', FB + 'auth-compat.js', FB + 'firestore-compat.js', FB + 'storage-compat.js',
+  PDFJS + 'pdf.min.js', PDFJS + 'pdf.worker.min.js'];
+var CDN_HOSTS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
-self.addEventListener('install', function (event) {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(function (cache) {
-            return cache.addAll(CORE_ASSETS).catch(function () {
-                /* في حال تعذر تخزين أحد الأصول لا نمنع التثبيت */
-            });
-        })
-    );
-    self.skipWaiting();
-});
-
-self.addEventListener('activate', function (event) {
-    event.waitUntil(
-        caches.keys().then(function (keys) {
-            return Promise.all(
-                keys.filter(function (key) { return key !== CACHE_NAME; })
-                    .map(function (key) { return caches.delete(key); })
-            );
-        })
-    );
-    self.clients.claim();
-});
-
-/* استراتيجية Network First مع رجوع للـ Cache فقط لأصول الواجهة الأساسية،
-   وترك أي طلب آخر (صفحات الدروس، الصور، ملفات PDF...) يمر مباشرة للشبكة
-   دون أي تعديل، حتى لا يؤثر على سلوك الموقع الحالي. */
-self.addEventListener('fetch', function (event) {
-    if (event.request.method !== 'GET') return;
-
-    var url = new URL(event.request.url);
-    if (url.origin !== self.location.origin) return;
-
-    var isCoreAsset = CORE_ASSETS.some(function (asset) {
-        return url.pathname.endsWith(asset.replace('./', '/')) || url.pathname === '/' ;
+/* مفتاح موحّد: Cloudflare يحذف ‎.html، ونُبقي ‎?c= ونتجاهل وسائط التتبع */
+function key(u) {
+  var x = new URL(u, self.location.origin);
+  x.hash = '';
+  if (x.origin === self.location.origin && (/\.html$/i.test(x.pathname) || !/\.[a-z0-9]+$/i.test(x.pathname))) {
+    x.pathname = x.pathname.replace(/\.html$/i, '').replace(/\/index$/, '/');
+    ['v', 'bacResume', 'bacUnit', 'welcome', 'u'].forEach(function (p) { x.searchParams.delete(p); });
+  }
+  return x.href;
+}
+function get(url) {
+  var same = new URL(url, self.location.origin).origin === self.location.origin;
+  return fetch(url, same ? { cache: 'no-cache' } : { mode: 'cors', credentials: 'omit' });
+}
+function put(url, res) {
+  if (!res || res.status !== 200) return Promise.resolve();
+  var copy = res.clone();
+  /* المتصفح يرفض تقديم استجابة مُعاد توجيهها لصفحة، فننظّفها */
+  if (copy.redirected) copy = new Response(copy.body, { status: 200, headers: copy.headers });
+  return caches.open(RUN).then(function (c) { return c.put(key(url), copy); }).catch(function () {});
+}
+function find(url, loose) {
+  return caches.open(RUN).then(function (c) {
+    return c.match(key(url), { ignoreVary: true }).then(function (hit) {
+      return hit || (loose ? c.match(key(url), { ignoreVary: true, ignoreSearch: true }) : undefined);
     });
+  });
+}
 
-    /* ملفات التصميم والسكربتات والخطوط وصور assets/: تُعرض فورًا من الكاش وتُحدَّث في الخلفية */
-    var dest = event.request.destination;
-    var isStatic = dest === 'style' || dest === 'script' || dest === 'font' ||
-        (dest === 'image' && url.pathname.indexOf('/assets/') !== -1);
-    if (!isCoreAsset && isStatic) {
-        event.respondWith(
-            caches.open(CACHE_NAME).then(function (cache) {
-                return cache.match(event.request).then(function (hit) {
-                    var net = fetch(event.request).then(function (res) {
-                        if (res && res.status === 200) cache.put(event.request, res.clone());
-                        return res;
-                    }).catch(function () { return hit; });
-                    return hit || net;
-                });
-            })
-        );
-        return;
-    }
-
-    if (!isCoreAsset) return;
-
-    event.respondWith(
-        fetch(event.request).then(function (response) {
-            var copy = response.clone();
-            caches.open(CACHE_NAME).then(function (cache) { cache.put(event.request, copy); });
-            return response;
-        }).catch(function () {
-            return caches.match(event.request);
-        })
-    );
+self.addEventListener('install', function (e) {
+  e.waitUntil(Promise.all(PAGES.concat(SHELL, LAZY, CDN).map(function (u) {
+    return get(u).then(function (r) { return put(u, r); }).catch(function () {});
+  })).then(function () { return self.skipWaiting(); }));
 });
 
-/* فتح الرابط المطلوب عند الضغط على تنبيه الجهاز (ردود المنتدى / تذكيرات الدراسة) */
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k.indexOf('obtiko-shell-') === 0; })
+      .map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+
+/* الصفحات: الشبكة أولًا (مع مهلة إن وُجدت نسخة)، ثم المحفوظ، ثم صفحة «بدون اتصال» */
+function page(e) {
+  var url = e.request.url;
+  var net = fetch(e.request).then(function (res) {
+    e.waitUntil(put(url, res));
+    return res;
+  });
+  e.waitUntil(net.catch(function () {}));
+  return find(url).then(function (hit) {
+    if (!hit) return net;
+    var slow = new Promise(function (r) { setTimeout(function () { r(hit); }, 4000); });
+    return Promise.race([net.then(function (r) { return r.status >= 500 ? hit : r; }), slow]);
+  }).catch(function () {
+    return find(url, true).then(function (hit) {
+      return hit || Response.redirect('/offline?u=' + encodeURIComponent(url), 302);
+    });
+  });
+}
+
+/* الملفات: من المحفوظ فورًا ثم تحديث في الخلفية. fixed = رابط بإصدار ثابت (CDN) */
+function asset(e, fixed) {
+  var url = e.request.url;
+  return find(url).then(function (hit) {
+    if (hit && fixed) return hit;
+    var net = get(url).then(function (res) {
+      e.waitUntil(put(url, res));   /* التخزين لا يؤخّر الاستجابة */
+      return res;
+    });
+    if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
+    return net.catch(function () {
+      return find(url, true).then(function (old) { return old || fetch(e.request); });
+    });
+  });
+}
+
+/* PDF: لا يُخزَّن تلقائيًا. المحفوظ يُقدَّم مع دعم HEAD و Range */
+function pdf(req) {
+  return caches.open(PDFS).then(function (c) { return c.match(req.url, { ignoreVary: true }); }).then(function (hit) {
+    if (!hit) return fetch(req);
+    return hit.blob().then(function (b) {
+      var h = { 'Content-Type': 'application/pdf', 'Accept-Ranges': 'bytes', 'Content-Length': String(b.size) };
+      if (req.method === 'HEAD') return new Response(null, { headers: h });
+      var m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+      if (!m || (!m[1] && !m[2])) return new Response(b, { headers: h });
+      var start = m[1] ? +m[1] : Math.max(0, b.size - +m[2]);
+      var end = m[1] && m[2] ? Math.min(+m[2], b.size - 1) : b.size - 1;
+      if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + b.size } });
+      h['Content-Length'] = String(end - start + 1);
+      h['Content-Range'] = 'bytes ' + start + '-' + end + '/' + b.size;
+      return new Response(b.slice(start, end + 1), { status: 206, headers: h });
+    });
+  });
+}
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return;
+  if (/\.pdf$/i.test(url.pathname)) { e.respondWith(pdf(req)); return; }
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  var same = url.origin === self.location.origin;
+  if (same && /^\/admin/.test(url.pathname)) return;
+  if (same && req.mode === 'navigate') e.respondWith(page(e));
+  else if (same) e.respondWith(asset(e));
+  else if (CDN_HOSTS.indexOf(url.hostname) !== -1) e.respondWith(asset(e, true));
+  else if (url.hostname === 'obtiko.github.io' && req.destination === 'image') e.respondWith(asset(e));
+});
+
+/* بعد فتح أي صفحة: احفظها مع سكربتاتها وكل صورها (حتى التي لم تُعرض بعد) */
+function savePage(url, lite) {
+  if (/\/(admin|offline)/.test(new URL(url).pathname)) return Promise.resolve();
+  return find(url).then(function (hit) {
+    return hit || get(url).then(function (r) { return put(url, r).then(function () { return find(url); }); });
+  }).then(function (res) { return res && res.text(); }).then(function (html) {
+    if (!html) return;
+    var re = /<(?:img|script)\b[^>]*?\ssrc=["']([^"']+)["']|<link\b[^>]*?\shref=["']([^"']+\.(?:css|png|ico|json)(?:\?[^"']*)?)["']/gi;
+    var list = [], m;
+    while ((m = re.exec(html))) {
+      var u;
+      try { u = new URL(m[1] || m[2], key(url)); } catch (err) { continue; }
+      if (lite && /\.(png|jpe?g|webp|gif|svg)$/i.test(u.pathname)) continue;
+      if (u.origin === self.location.origin || CDN_HOSTS.indexOf(u.hostname) !== -1) list.push(u.href);
+    }
+    return list.reduce(function (p, a) {
+      return p.then(function () { return find(a); }).then(function (have) {
+        if (!have) return get(a).then(function (r) { return put(a, r); });
+      }).catch(function () {});
+    }, Promise.resolve());
+  }).catch(function () {});
+}
+self.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (d.type === 'page') e.waitUntil(savePage(d.url, d.lite));
+});
+
 self.addEventListener('notificationclick', function (event) {
-    event.notification.close();
-    var url = (event.notification.data && event.notification.data.url) || './index.html';
-    event.waitUntil(
-        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-            for (var i = 0; i < list.length; i++) {
-                if ('focus' in list[i]) {
-                    return list[i].focus().then(function (c) { if (c && 'navigate' in c) return c.navigate(url); });
-                }
-            }
-            return self.clients.openWindow(url);
-        })
-    );
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      if ('focus' in list[i]) return list[i].focus().then(function (c) { if (c && 'navigate' in c) return c.navigate(url); });
+    }
+    return self.clients.openWindow(url);
+  }));
 });

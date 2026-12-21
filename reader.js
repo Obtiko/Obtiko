@@ -352,7 +352,7 @@ function saveToggle() {
 function syncSave() {
   if (!root || !el.Save) return;
   var SL = window.BacStudyLater;
-  el.Save.style.display = inLibrary() ? 'none' : '';
+  el.Save.style.display = '';
   var on = !!(S && SL && SL.ready && SL.isSavedForReader(S.o));
   el.Save.classList.toggle('on', on);
   el.SaveTxt.textContent = on ? 'محفوظ' : 'حفظ';

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بدون اتصال | Obtiko</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/style.css">
+<script src="/script.js"></script>
+</head>
+<body>
+<div class="top-bar" id="topBar">
+  <div class="nav-menu-wrap">
+    <button id="navMenuBtn" class="nav-menu-btn" type="button" aria-label="فتح قائمة التنقل" aria-expanded="false" aria-controls="navMenuPanel">
+      <span class="nav-menu-icon"><span class="nav-menu-bar"></span><span class="nav-menu-bar"></span><span class="nav-menu-bar"></span></span>
+    </button>
+    <div class="nav-menu-panel" id="navMenuPanel" role="menu" aria-hidden="true"></div>
+  </div>
+  <button id="themeToggle" class="theme-switch" aria-label="تبديل الوضع الداكن والفاتح">
+    <span class="theme-switch-track"><span class="theme-switch-icon sun">☀️</span><span class="theme-switch-icon moon">🌙</span></span>
+    <span class="theme-switch-thumb"></span>
+  </button>
+</div>
+<header class="site-header"><div class="logo">Obtiko</div></header>
+<section class="hero">
+  <h1>أنت غير متصل</h1>
+  <p>تعذّر فتح الصفحة لأنها غير محفوظة على جهازك. افتحها مرة واحدة مع الإنترنت لتعمل بعدها بدونه.</p>
+</section>
+<a class="back" id="retry" href="/">إعادة المحاولة</a>
+<a class="back" href="/">الصفحة الرئيسية</a>
+<a class="back" href="/library">المكتبة</a>
+<footer>© 2026 Obtiko</footer>
+<script>
+(function () {
+  try {
+    var u = new URL(new URLSearchParams(location.search).get('u'), location.origin);
+    if (u.origin !== location.origin) return;
+    document.getElementById('retry').href = u.href;
+    window.addEventListener('online', function () { location.replace(u.href); });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
