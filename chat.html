@@ -512,7 +512,15 @@ function buildPost(p){
   h+=actionsHTML(p,mine,false);
   h+=replyFormHTML(p.id);
   /* الردود المحذوفة لا تُعرض */
-  const replies=postsData.filter(r=>r.parentId===p.id && !r.deleted).sort((a,b)=>ts(a.createdAt)-ts(b.createdAt));
+  /* ردود المسؤول (لها replyTo) تظهر مباشرة بعد الرسالة التي رُدّ عليها، وأولَ الردود إن كانت على المنشور نفسه */
+  const all=postsData.filter(r=>r.parentId===p.id && !r.deleted).sort((a,b)=>ts(a.createdAt)-ts(b.createdAt));
+  const ids=new Set(all.map(r=>r.id)); ids.add(p.id);
+  const byTarget={};
+  all.filter(r=>r.replyTo).forEach(r=>{ const t=ids.has(r.replyTo)?r.replyTo:p.id; (byTarget[t]=byTarget[t]||[]).push(r); });
+  const replies=[];
+  function addAdmin(id){ (byTarget[id]||[]).forEach(a=>{ replies.push(a); addAdmin(a.id); }); }
+  addAdmin(p.id);
+  all.filter(r=>!r.replyTo).forEach(r=>{ replies.push(r); addAdmin(r.id); });
   if(replies.length) h+='<div class="replies"><div class="replies-title">💬 الردود ('+replies.length+')</div>'
     +replies.map(replyHTML).join('')+'</div>';
   art.innerHTML=h;

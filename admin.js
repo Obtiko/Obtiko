@@ -190,6 +190,7 @@ async function publishAdminPost(targetId, text, btn){
   try{
     const ref = await db.collection('forumPosts').add({
       text: text, attachments: [], parentId: parentId,
+      replyTo: targetId || null,
       uid: meUid, name: ADMIN_NAME,
       reports: {}, reportCount: 0, removed: false, deleted: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
