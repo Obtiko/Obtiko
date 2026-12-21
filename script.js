@@ -21,6 +21,19 @@
    قائمة ☰ نفسها في كل الصفحات.
    ============================================================ */
 
+/* ============================================================
+   توحيد النطاق: أي زائر (أو عنكبوت بحث) يفتح نسخة GitHub Pages
+   obtiko.github.io/Obtiko يُحوَّل فورًا إلى النطاق الرئيسي
+   obtiko-dz.pages.dev بنفس الصفحة، لتُفهرَس نسخة واحدة فقط في Google.
+   ملاحظة: لا يمس هذا مستودعي obtiko-files و obtiko-sounds
+   لأنهما لا يحمّلان هذا الملف.
+   ============================================================ */
+(function () {
+  if (location.hostname !== 'obtiko.github.io') return;
+  var path = location.pathname.replace(/^\/Obtiko(?=\/|$)/i, '') || '/';
+  location.replace('https://obtiko-dz.pages.dev' + path + location.search + location.hash);
+})();
+
 (function () {
   'use strict';
 
@@ -118,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '14';
+  var BAC_VER = '12';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -1117,10 +1130,6 @@
         bacSetUserName(ctx);
         if (window.BacNotifications) window.BacNotifications.init(ctx);
         if (window.BacStudyLater) window.BacStudyLater.init(ctx);
-        /* لافتة استطلاع رأي ألوان الموقع (تظهر مرة واحدة لكل مستخدم) */
-        loadScriptTag(siblingUrl('feedback-poll.js')).then(function () {
-          if (window.BacFeedbackPoll) window.BacFeedbackPoll.init(ctx);
-        }).catch(function () {});
       })
       .catch(function (err) {
         console.warn('[Obtiko] تعذّر تفعيل الإشعارات/الدراسة لاحقًا (لن يؤثر على بقية الموقع)', err);
