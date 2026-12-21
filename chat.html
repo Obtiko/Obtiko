@@ -387,8 +387,6 @@ const FB={
       const upd={reportCount:count}; upd['reports.'+me.uid]=true;
       if(count>=MAX_REPORTS){
         upd.removed=true;                                     // المحتوى أصبح مخالفاً
-        tx.update(this.db.collection('users').doc(d.uid),{    // إقصاء صاحبه
-          banned:true,bannedAt:firebase.firestore.FieldValue.serverTimestamp(),bannedFor:id});
       }
       tx.update(ref,upd);
       out.count=count; out.banned=count>=MAX_REPORTS;
@@ -519,7 +517,7 @@ function buildPost(p){
   art.className='post'+(mine?' post-mine':'')+(isAdm(p)?' post-admin':'');
   art.id='post-'+p.id;
   if(p.removed){ art.classList.add('removed-content');
-    art.innerHTML='<div class="content-note">⚠️ تمت إزالة هذا المحتوى تلقائياً بعد تلقيه '+MAX_REPORTS+' بلاغات من أعضاء مختلفين، وتم إقصاء صاحبه.</div>';
+    art.innerHTML='<div class="content-note">⚠️ تمت إزالة هذا المحتوى تلقائياً بعد تلقيه '+MAX_REPORTS+' بلاغات من أعضاء مختلفين، وهو بانتظار مراجعة الإدارة.</div>';
     return art; }
   if(p.deleted){ art.innerHTML='<div class="content-note">🗑️ تم حذف هذا التعليق.</div>'; return art; }
   let h='<div class="post-head"><span class="post-author">'+esc(p.name)+(mine?' <span class="you-badge">أنت</span>':'')+(isAdm(p)?ADM_BADGE:'')
@@ -662,7 +660,7 @@ document.addEventListener('click',async e=>{
     t.disabled=true;
     try{
       const res=await DB.report(t.dataset.report);
-      if(res.banned) toast('اكتملت البلاغات ('+MAX_REPORTS+'/'+MAX_REPORTS+') — تم إقصاء صاحب المحتوى من المنتدى 🚫','err');
+      if(res.banned) toast('اكتملت البلاغات ('+MAX_REPORTS+'/'+MAX_REPORTS+') — تم إخفاء المحتوى بانتظار مراجعة الإدارة','err');
       else toast('تم تسجيل بلاغك ('+res.count+'/'+MAX_REPORTS+') 🚩');
     }catch(err){
       const msg = err.message==='dup' ? 'لقد أبلغت عن هذا المحتوى مسبقاً'
