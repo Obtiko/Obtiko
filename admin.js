@@ -26,6 +26,8 @@ let db = null, auth = null, meUid = null;
 let postsData = [];
 let summariesData = [];
 let usersCount = 0;
+let installsCount = null; /* عدد من ثبّتوا التطبيق (مجموعة installs) */
+let pollVotes = [];
 let feedbackData = [];
 let feedbackState = 'loading'; /* loading | ok | error */
 let loginError = '';
@@ -145,6 +147,7 @@ function buildForumItem(p, isReply){
     '</div>' +
     (badges ? '<div style="margin-bottom:8px">' + badges + '</div>' : '') +
     '<div class="admin-item-text">' + (p.text ? esc(p.text) : '<span style="color:var(--footer-text)">(بدون نص، مرفق فقط)</span>') + '</div>' +
+    pollResultsHTML(p) +
     '<div class="admin-item-actions">' +
       (!p.deleted ? '<button type="button" class="admin-btn" data-pin-post="' + p.id + '">' + (p.pinned ? '📌 إلغاء التثبيت' : '📌 تثبيت') + '</button>' : '') +
       (!p.deleted ? '<button type="button" class="admin-btn" data-reply-toggle="' + p.id + '">💬 رد باسم المسؤول</button>' : '') +
@@ -188,9 +191,17 @@ async function publishAdminPost(targetId, text, btn){
   /* targetId = الرسالة المردود عليها (منشور أو رد). الرد يُخزَّن دائمًا تحت المنشور الرئيسي */
   const target = targetId ? postsData.find(x => x.id === targetId) : null;
   const parentId = target ? (target.parentId || target.id) : null;
+  /* الاستطلاع: للمنشور الجديد فقط (وليس للردود) */
+  let poll = null;
+  if(!targetId && $('#adminPollOn').checked){
+    const opts = Array.from(document.querySelectorAll('.admin-poll-opt')).map(i => i.value.trim()).filter(Boolean);
+    if(opts.length < 2){ toast('اكتب خيارين على الأقل', 'err'); return false; }
+    poll = { options: opts.slice(0, 6) };
+  }
   if(btn) btn.disabled = true;
   try{
     const ref = await db.collection('forumPosts').add({
+      ...(poll ? { poll: poll } : {}),
       text: text, attachments: [], parentId: parentId,
       replyTo: targetId || null,
       isAdmin: true,
@@ -209,6 +220,7 @@ async function publishAdminPost(targetId, text, btn){
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(){});
     }
+    if(poll) resetPollForm();
     toast('تم النشر ✅');
     return true;
   }catch(err){
@@ -217,6 +229,34 @@ async function publishAdminPost(targetId, text, btn){
   }finally{
     if(btn) btn.disabled = false;
   }
+}
+
+function resetPollForm(){
+  $('#adminPollOn').checked = false;
+  $('#adminPollBox').hidden = true;
+  document.querySelectorAll('.admin-poll-opt').forEach((i, n) => { if(n > 1) i.remove(); else i.value = ''; });
+  $('#adminPollAdd').disabled = false;
+}
+
+function initPollForm(){
+  $('#adminPollOn').addEventListener('change', e => { $('#adminPollBox').hidden = !e.target.checked; });
+  $('#adminPollAdd').addEventListener('click', () => {
+    const n = document.querySelectorAll('.admin-poll-opt').length;
+    if(n >= 6) return;
+    const i = document.createElement('input');
+    i.type = 'text'; i.className = 'admin-input admin-poll-opt'; i.maxLength = 80;
+    i.placeholder = 'الخيار ' + (n + 1);
+    $('#adminPollList').appendChild(i);
+    $('#adminPollAdd').disabled = n + 1 >= 6;
+  });
+}
+
+/* نتائج الاستطلاع تظهر للأدمن تحت المنشور */
+function pollResultsHTML(p){
+  if(!p.poll || !Array.isArray(p.poll.options)) return '';
+  const votes = pollVotes.filter(v => v.postId === p.id);
+  return '<div class="admin-item-text">📊 ' + p.poll.options.map((o, i) =>
+    esc(o) + ': ' + votes.filter(v => v.choice === i).length).join('\n') + '</div>';
 }
 
 async function togglePin(id){
@@ -576,7 +616,6 @@ function renderStats(){
 
   const pendingCount = summariesData.filter(s => s.status === 'pending').length;
   const totalReports = postsData.reduce((sum, p) => sum + (p.reportCount || 0), 0);
-  const topPostsCount = postsData.filter(p => !p.parentId && !p.deleted).length;
 
   const v = computeVisits();
   const users30 = countByDay(usersDocs, u => tms(u.createdAt), lastDays(30));
@@ -587,7 +626,7 @@ function renderStats(){
     : '';
   const generalCards =
     statCard(usersCount, 'عدد المستخدمين') +
-    statCard(topPostsCount, 'عدد المنشورات') +
+    statCard(installsCount === null ? '—' : installsCount, 'تنزيلات التطبيق') +
     statCard(pendingCount, 'ملفات بانتظار المراجعة') +
     statCard(totalReports, 'إجمالي البلاغات');
 
@@ -794,6 +833,14 @@ function initListeners(){
       renderAnalytics();
     }, err => toast('تعذّر تحميل الملخصات: ' + err.message, 'err')));
 
+  adminUnsubs.push(db.collection('installs')
+    .onSnapshot(snap => { installsCount = snap.size; renderStats(); },
+      err => console.error('installs', err)));
+
+  adminUnsubs.push(db.collection('pollVotes')
+    .onSnapshot(snap => { pollVotes = snap.docs.map(d => d.data()); renderForum(); },
+      err => console.error('pollVotes', err)));
+
   db.collection('users').get()
     .then(snap => { usersCount = snap.size; usersDocs = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); renderStats(); renderAnalytics(); renderForum(); })
     .catch(() => {});
@@ -807,6 +854,7 @@ function boot(){
   db = firebase.firestore();
 
   initTabs();
+  initPollForm();
 
   $('#adminLoginBtn').addEventListener('click', handleLogin);
   $('#adminPasswordInput').addEventListener('keydown', e => { if(e.key === 'Enter') handleLogin(); });

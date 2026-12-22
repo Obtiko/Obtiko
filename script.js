@@ -210,6 +210,8 @@
   window.addEventListener('appinstalled', function () {
     bacInstallEvt = null;
     var b = document.getElementById('pwaInstallBtn'); if (b) b.remove();
+    try { localStorage.setItem('obtiko_pwa_installed', '1'); } catch (e) {}
+    bacSaveInstall();
   });
 
   /* ---------------------------------------------------------
@@ -1069,9 +1071,26 @@
     return mobile ? 'mobile' : 'desktop';
   }
 
+  /* تنزيلات التطبيق: وثيقة واحدة لكل مستخدم installs/{uid}.
+     تُسجَّل عند التثبيت، أو عند فتح الموقع من التطبيق المثبّت (يشمل من ثبّته سابقًا و iPhone). */
+  var bacCloud = null;
+  function bacSaveInstall() {
+    try {
+      if (!bacCloud || localStorage.getItem('obtiko_install_saved')) return;
+      if (!bacIsStandalone() && !localStorage.getItem('obtiko_pwa_installed')) return;
+      var c = bacCloud;
+      c.db.collection('installs').doc(c.uid)
+        .set({ uid: c.uid, device: bacDeviceType(), createdAt: c.ns.firestore.FieldValue.serverTimestamp() })
+        .then(function () { localStorage.setItem('obtiko_install_saved', '1'); })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
   function bacRecordVisit(db, uid, firebaseNS) {
     try {
       if (!db || !uid) return;
+      bacCloud = { db: db, uid: uid, ns: firebaseNS };
+      bacSaveInstall();
       var key = bacVisitPageKey();
       var mark = 'obtiko_visit_' + key;
       try { if (sessionStorage.getItem(mark)) return; sessionStorage.setItem(mark, '1'); } catch (e) {}

@@ -69,6 +69,12 @@ try{ var t=localStorage.getItem('obtiko_theme'); if(t==='light') document.docume
 #toast .toast-box{background:var(--card-bg);border:2px solid var(--accent);color:var(--accent);padding:12px 24px;border-radius:14px;font-weight:bold;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transform:translateY(15px);transition:opacity .3s ease,transform .3s ease,border-color .35s ease,color .35s ease;max-width:90%;text-align:center}
 #toast.show .toast-box{opacity:1;transform:translateY(0)}
 #toast.err .toast-box{border-color:var(--danger);color:var(--danger)}
+.poll{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.poll-opt{display:flex;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border:2px solid var(--empty-border);border-radius:12px;color:var(--text);background:var(--bg);font-family:inherit;font-size:14px;text-align:right;cursor:pointer}
+.poll-opt:hover:not(:disabled){border-color:var(--accent)}
+.poll-opt:disabled{cursor:default}
+.poll-opt.chosen{border-color:var(--accent);font-weight:bold}
+.poll small{color:var(--footer-text)}
 </style>
 </head>
 <body>
@@ -501,6 +507,39 @@ function replyFormHTML(pid){
 const ADMIN_NAME='مسؤول Obtiko';
 function isAdm(x){ return x.isAdmin===true || x.name===ADMIN_NAME; }
 const ADM_BADGE=' <span class="admin-badge">مسؤول</span>';
+/* ═══════════ استطلاع الرأي ═══════════
+   التصويت في مجموعة pollVotes (وثيقة واحدة لكل مستخدم في كل استطلاع) */
+const votes=new Map(), watched=new Set();
+function watchPoll(id){
+  if(MODE!=='firebase' || watched.has(id)) return;
+  watched.add(id);
+  FB.db.collection('pollVotes').where('postId','==',id).onSnapshot(s=>{
+    votes.set(id,s.docs.map(d=>d.data()));
+    const p=postsData.find(x=>x.id===id);
+    if(p) document.querySelectorAll('[data-poll="'+id+'"]').forEach(el=>{ el.outerHTML=pollHTML(p); });
+  }, err=>console.warn('pollVotes',err));
+}
+function pollHTML(p){
+  if(!p.poll || !Array.isArray(p.poll.options)) return '';
+  watchPoll(p.id);
+  const list=votes.get(p.id)||[];
+  const mineVote=list.find(v=>v.uid===me.uid);
+  let h='<div class="poll" data-poll="'+esc(p.id)+'">';
+  p.poll.options.forEach((o,i)=>{
+    const pct=list.length?Math.round(list.filter(v=>v.choice===i).length*100/list.length):0;
+    h+='<button type="button" class="poll-opt'+(mineVote&&mineVote.choice===i?' chosen':'')+'" data-vote="'+esc(p.id)+'" data-choice="'+i+'"'
+      +(mineVote?' disabled':'')+'><span>'+esc(o)+'</span>'+(mineVote?'<span>'+pct+'%</span>':'')+'</button>';
+  });
+  return h+'<small>'+(mineVote?'عدد المصوتين: '+list.length:'اختر إجابة واحدة لترى النتائج')+'</small></div>';
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-vote]'); if(!b) return;
+  const id=b.dataset.vote;
+  try{
+    await FB.db.collection('pollVotes').doc(id+'_'+me.uid).set({postId:id,uid:me.uid,choice:Number(b.dataset.choice)});
+  }catch(err){ console.warn(err); toast('تعذّر تسجيل صوتك','err'); }
+});
+
 function replyHTML(r){
   const mine=r.uid===me.uid;
   let h='<div class="reply'+(mine?' post-mine':'')+(isAdm(r)?' post-admin':'')+'">';
@@ -523,6 +562,7 @@ function buildPost(p){
   let h='<div class="post-head"><span class="post-author">'+esc(p.name)+(mine?' <span class="you-badge">أنت</span>':'')+(isAdm(p)?ADM_BADGE:'')
     +'</span><span class="post-date">'+timeAgo(ts(p.createdAt))+'</span></div>';
   if(p.text) h+='<div class="post-text">'+esc(p.text)+'</div>';
+  h+=pollHTML(p);
   h+=attachmentsHTML(p.attachments);
   h+=actionsHTML(p,mine,false);
   h+=replyFormHTML(p.id);

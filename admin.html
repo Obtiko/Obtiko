@@ -108,7 +108,17 @@
             <div class="admin-compose">
                 <h2 class="admin-section-title">✏️ انشر باسم «مسؤول Obtiko»</h2>
                 <textarea id="adminPostText" class="admin-input" rows="3" placeholder="اكتب منشورًا جديدًا في المنتدى…"></textarea>
-                <textarea id="adminPollOptions" class="admin-input" rows="4" placeholder="استطلاع رأي (اختياري): اكتب كل خيار في سطر — من 2 إلى 6 خيارات"></textarea>
+                <div class="admin-poll">
+                    <label class="admin-poll-toggle"><input type="checkbox" id="adminPollOn"> 📊 إضافة استطلاع رأي إلى هذا المنشور</label>
+                    <div id="adminPollBox" hidden>
+                        <p class="admin-poll-help">اكتب <b>السؤال</b> في المربع الأعلى، ثم اكتب هنا الإجابات التي سيختار التلميذ واحدة منها (من 2 إلى 6). مثال: «ما المادة الأصعب؟» والخيارات: الرياضيات، الفيزياء.</p>
+                        <div id="adminPollList">
+                            <input type="text" class="admin-input admin-poll-opt" maxlength="80" placeholder="الخيار 1">
+                            <input type="text" class="admin-input admin-poll-opt" maxlength="80" placeholder="الخيار 2">
+                        </div>
+                        <button type="button" class="admin-btn" id="adminPollAdd">➕ إضافة خيار آخر</button>
+                    </div>
+                </div>
                 <button type="button" class="admin-login-btn" id="adminPostBtn">نشر في المنتدى ➜</button>
             </div>
             <h2 class="admin-section-title">💬 إدارة منشورات المنتدى</h2>

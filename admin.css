@@ -142,3 +142,9 @@
   .admin-tabs{gap:8px}
   .admin-tab-btn{flex:1 1 auto;text-align:center}
 }
+
+/* ---- صندوق استطلاع الرأي ---- */
+.admin-poll{background:var(--card-bg);border:2px solid var(--empty-border);border-radius:14px;padding:14px;margin-bottom:12px}
+.admin-poll-toggle{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:bold;cursor:pointer}
+.admin-poll-toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.admin-poll-help{color:var(--text-secondary);font-size:13.5px;line-height:1.9;margin:12px 0}
