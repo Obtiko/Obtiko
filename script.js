@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '24';
+  var BAC_VER = '25';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -2652,6 +2652,7 @@ window.addEventListener('bac-reader-change', function () {
     safeRun(initNatureResume, 'استئناف الأصوات الطبيعية');
     safeRun(bacEnsureManifestAndSW, 'تثبيت الموقع (PWA)');
     safeRun(function () { loadScriptTag(siblingUrl('pwa.js')).catch(function () {}); }, 'العمل بدون إنترنت');
+    safeRun(function () { loadScriptTag(siblingUrl('offline.js')).catch(function () {}); }, 'وضع الأوفلاين');
     safeRun(ensureBrand, 'شعار الشريط العلوي');
     safeRun(initRecentLessons, 'آخر الدروس المزارة');
     safeRun(initDesignV2, 'التصميم الجديد والأيقونات');
