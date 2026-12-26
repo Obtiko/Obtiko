@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '16';
+  var BAC_VER = '24';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -2541,6 +2541,90 @@ window.addEventListener('bac-reader-change', function () {
     }).catch(function () {});
   }
   /* ---------------------------------------------------------
+     8ي. سهم داخل الشريط العلوي يشير يمينًا إلى زر «تنزيل» (لمن لم يثبّت التطبيق)
+     --------------------------------------------------------- */
+  function initInstallHint() {
+    var KEY = 'obtiko_install_hint_shown';
+    var bar = document.getElementById('topBar');
+    var btn = document.getElementById('pwaInstallBtn');
+    if (!bar || !btn || bacIsStandalone()) return;
+    try { if (sessionStorage.getItem(KEY)) return; } catch (e) {}
+
+    var st = document.createElement('style');
+    st.textContent =
+      '.bac-ih{position:absolute;z-index:5;opacity:0;transform:translateX(-24px);filter:drop-shadow(0 4px 12px var(--accent-glow));transition:opacity .4s ease,transform .6s cubic-bezier(.22,1,.36,1)}' +
+      '.bac-ih.show{opacity:1;transform:none}' +
+      '.bac-ih button{display:flex;align-items:center;justify-content:center;width:max-content;min-height:40px;margin:0;padding:4px 24px 4px 16px;border:0;border-radius:12px 0 0 12px;cursor:pointer;overflow:hidden;' +
+        'font-family:inherit;font-size:14px;font-weight:800;line-height:1.35;text-align:center;color:#04140a;background:linear-gradient(90deg,var(--accent),#8dffbd);' +
+        '-webkit-clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}' +
+      'html[data-theme="light"] .bac-ih button{color:#2b1500;background:linear-gradient(90deg,var(--accent),#ffd08a)}' +
+      '.bac-ih button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);animation:bacIhShine 2.8s ease-in-out .8s infinite}' +
+      '.bac-ih.show button{animation:bacIhPoint 1.4s ease-in-out .7s infinite}' +
+      'html .top-bar .bac-install-btn.bac-ih-ring{animation:bacIhRing 1.4s ease-out infinite}' +
+      'html .top-bar .theme-switch.bac-ih-away{opacity:0;pointer-events:none}' +
+      '@keyframes bacIhPoint{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}' +
+      '@keyframes bacIhShine{0%{left:-45%}55%,100%{left:120%}}' +
+      '@keyframes bacIhRing{0%{box-shadow:0 0 0 0 var(--accent)}100%{box-shadow:0 0 0 10px transparent}}' +
+      '@media (max-width:560px){.bac-ih button{min-height:34px;padding:2px 17px 2px 7px;font-size:11px}}' +
+      '@media (prefers-reduced-motion:reduce){.bac-ih,.bac-ih button,.bac-ih button::after,html .top-bar .bac-install-btn.bac-ih-ring{animation:none!important;transition:none;transform:none}}';
+
+    var box = document.createElement('div');
+    box.className = 'bac-ih';
+    box.innerHTML = '<button type="button">للحصول على مزايا إضافية</button>';
+    var label = box.firstChild;
+    var theme = bar.querySelector('.theme-switch');
+
+    /* الموضع محسوب من إحداثيات الزر داخل الشريط */
+    function place() {
+      var left = btn.offsetLeft;                       /* الحافة اليسرى للزر داخل الشريط */
+      var limit = theme ? theme.offsetLeft + theme.offsetWidth + 8 : 8;
+      var tight = left - limit - 8 < 130;              /* هاتف ضيق: نستعير مكان زر الثيم مؤقتًا */
+      if (tight) limit = 6;
+      if (theme) theme.classList.toggle('bac-ih-away', tight);
+      label.style.maxWidth = Math.max(70, left - limit - 8) + 'px';
+      box.style.left = (left - 8 - box.offsetWidth) + 'px';
+      box.style.top = (btn.offsetTop + (btn.offsetHeight - box.offsetHeight) / 2) + 'px';
+    }
+
+    var closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      box.classList.remove('show');
+      btn.classList.remove('bac-ih-ring');
+      if (theme) theme.classList.remove('bac-ih-away');
+      window.removeEventListener('resize', place);
+      setTimeout(function () { box.remove(); }, 600);
+    }
+
+    function show() {
+      var installed = false;
+      try { installed = !!localStorage.getItem('obtiko_pwa_installed'); } catch (e) {}
+      /* الزر مخفي في صفحات الحفظ (offsetWidth = 0) */
+      if ((installed && !bacInstallEvt) || !btn.isConnected || !btn.offsetWidth) return;
+      if (bar.classList.contains('hide') || document.body.style.overflow === 'hidden' ||
+          document.querySelector('.obt-welcome-overlay,.bac-rd.open')) {
+        setTimeout(show, 1500);
+        return;
+      }
+      document.head.appendChild(st);
+      bar.appendChild(box);
+      place();
+      void box.offsetWidth;                            /* لتشتغل حركة الدخول */
+      box.classList.add('show');
+      btn.classList.add('bac-ih-ring');
+      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+
+      label.addEventListener('click', function () { close(); btn.click(); });
+      btn.addEventListener('click', close);
+      window.addEventListener('appinstalled', close);
+      window.addEventListener('resize', place);
+      setTimeout(close, 12000);
+    }
+    setTimeout(show, 1800);
+  }
+
+  /* ---------------------------------------------------------
      9. التهيئة العامة
      --------------------------------------------------------- */
   function init() {
@@ -2564,6 +2648,7 @@ window.addEventListener('bac-reader-change', function () {
     safeRun(rebuildNavMenu, 'توحيد قائمة التنقل الجانبية');
     safeRun(ensureNavActions, 'حاوية أزرار الشريط العلوي');
     safeRun(initTopBarButtons, 'أزرار الشريط: النشاطات وتنزيل/حفظ');
+    safeRun(initInstallHint, 'سهم تنزيل التطبيق');
     safeRun(initNatureResume, 'استئناف الأصوات الطبيعية');
     safeRun(bacEnsureManifestAndSW, 'تثبيت الموقع (PWA)');
     safeRun(function () { loadScriptTag(siblingUrl('pwa.js')).catch(function () {}); }, 'العمل بدون إنترنت');

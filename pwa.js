@@ -100,3 +100,139 @@ if (open) window.bacOpenReader = function (o) {
   return open(o);
 };
 })();
+
+/* ───── التحديث الإجباري للتطبيق المثبّت ─────
+   لنشر تحديث: غيّر BAC_VER في script.js ونفس الرقم في version.json */
+(function () {
+'use strict';
+if (window.__bacUpdate || /\/admin/.test(location.pathname)) return;
+window.__bacUpdate = true;
+
+var current = Number(new URL(document.currentScript.src).searchParams.get('v'));
+var installed = navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) {
+  return window.matchMedia('(display-mode: ' + m + ')').matches;
+});
+if (!installed || !current || !('serviceWorker' in navigator) || !window.caches) return;
+
+var WAIT = 5;                 /* ثوانٍ قبل بدء التحديث تلقائيًا */
+var box, btn, later, note, countdown, latest, busy = false, skipped = false;
+
+function check() {
+  if (box || skipped || !navigator.onLine) return;
+  fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && Number(d.version) > current && !box) { latest = Number(d.version); show(); }
+    })
+    .catch(function () {});
+}
+
+function show() {
+  var st = document.createElement('style');
+  st.textContent =
+    '.bac-up{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(0,0,0,.8);direction:rtl}' +
+    '.bac-up-card{width:100%;max-width:420px;margin-bottom:env(safe-area-inset-bottom,0px);padding:24px 20px;border-radius:22px;border:2px solid var(--accent,#1aff66);background:var(--card-bg,#161616);color:var(--text,#fff);text-align:center}' +
+    '.bac-up h2{font-size:21px;margin-bottom:8px;color:var(--accent,#1aff66)}' +
+    '.bac-up p{font-size:14.5px;line-height:1.9;margin-bottom:16px}' +
+    '.bac-up button{display:block;width:100%;padding:14px;border-radius:13px;border:0;font-family:inherit;font-size:16px;font-weight:bold;cursor:pointer;background:var(--accent,#1aff66);color:#000}' +
+    '.bac-up button:disabled{opacity:.6;cursor:wait}' +
+    '.bac-up button.bac-up-later{margin-top:8px;background:transparent;color:var(--text,#fff)}' +
+    '.bac-up [hidden]{display:none}';
+  document.head.appendChild(st);
+
+  box = document.createElement('div');
+  box.className = 'bac-up';
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'bacUpTitle');
+  box.innerHTML =
+    '<div class="bac-up-card"><h2 id="bacUpTitle">تحديث جديد متوفر</h2>' +
+    '<p role="status"></p>' +
+    '<button type="button">تحديث الآن</button>' +
+    '<button type="button" class="bac-up-later" hidden>المتابعة بدون تحديث</button></div>';
+  document.body.appendChild(box);
+  document.body.style.overflow = 'hidden';
+  note = box.querySelector('p');
+  btn = box.querySelector('button');
+  later = box.querySelector('.bac-up-later');
+  btn.addEventListener('click', update);
+  later.addEventListener('click', function () {
+    skipped = true;
+    box.remove(); box = null;
+    document.body.style.overflow = '';
+  });
+  btn.focus();
+
+  /* إن جُرّب هذا الإصدار تلقائيًا من قبل فلا نكرّر، تفاديًا لحلقة إعادة تحميل */
+  var tried = false;
+  try { tried = sessionStorage.getItem('obtiko_up_tried') === String(latest); } catch (e) {}
+  if (tried) { note.textContent = 'اضغط الزر لإكمال التحديث.'; later.hidden = false; return; }
+
+  var left = WAIT;
+  function tick() {
+    note.textContent = 'يجب تحديث التطبيق للمتابعة. يبدأ التحديث تلقائيًا بعد ' + left + ' ثوانٍ.';
+    if (left-- <= 0) update();
+  }
+  countdown = setInterval(tick, 1000);
+  tick();
+}
+
+function activate() {
+  return navigator.serviceWorker.register('/service-worker.js?v=' + latest, { updateViaCache: 'none' }).then(function (reg) {
+    var sw = reg.installing || reg.waiting || reg.active;
+    if (sw.state === 'activated') return;
+    return new Promise(function (resolve, reject) {
+      sw.addEventListener('statechange', function () {
+        if (sw.state === 'activated') resolve();
+        if (sw.state === 'redundant') reject(new Error('sw'));
+      });
+    });
+  });
+}
+
+/* نتأكد أن script.js الجديد وصل فعلًا ثم نحفظه */
+function freshScript() {
+  return fetch('/script.js?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+    if (!res.ok) throw new Error('http');
+    return res.clone().text().then(function (code) {
+      var m = /BAC_VER = '(\d+)'/.exec(code);
+      if (!m || Number(m[1]) < latest) throw new Error('old');
+      return res;
+    });
+  });
+}
+
+function update() {
+  if (busy) return;
+  busy = true;
+  clearInterval(countdown);
+  btn.disabled = true;
+  later.hidden = true;
+  note.textContent = 'جارٍ التحديث… لا تغلق التطبيق.';
+  try { sessionStorage.setItem('obtiko_up_tried', String(latest)); } catch (e) {}
+
+  var timeout = new Promise(function (_, reject) { setTimeout(function () { reject(new Error('timeout')); }, 60000); });
+  var work = freshScript()
+    .then(activate)
+    .then(freshScript)
+    .then(function (res) {
+      return caches.open('obtiko-run-1').then(function (c) { return c.put(location.origin + '/script.js', res); });
+    });
+
+  Promise.race([work, timeout]).then(function () {
+    location.reload();
+  }).catch(function (err) {
+    console.warn('[Obtiko] تعذّر التحديث', err);
+    busy = false;
+    btn.disabled = false;
+    btn.textContent = 'إعادة المحاولة';
+    later.hidden = false;
+    note.textContent = 'لم يكتمل التحديث. تحقّق من الإنترنت ثم أعد المحاولة.';
+  });
+}
+
+check();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+window.addEventListener('online', check);
+setInterval(check, 15 * 60 * 1000);
+})();

@@ -533,3 +533,56 @@ html[data-theme="light"] .bac-change-branch-link:not(.bac-save-branch-link):hove
   border-color:rgba(0,0,0,.5);
   box-shadow:0 6px 18px rgba(120,70,10,.18);
 }
+
+
+
+/* ===== أخضر أقل مع نفس الهوية (الوضع الداكن) ===== */
+html:not([data-theme="light"]){
+  --border:rgba(255,255,255,.34);
+  --empty-border:rgba(255,255,255,.14);
+  --bac-glass:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 45%,rgba(0,0,0,.25));
+  --bac-shadow:0 14px 40px rgba(0,0,0,.6),0 0 14px rgba(255,255,255,.06),inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* الشريط العلوي */
+html:not([data-theme="light"]) .top-bar{box-shadow:0 10px 32px rgba(0,0,0,.45),0 0 14px rgba(255,255,255,.08)}
+html:not([data-theme="light"]) .top-bar :is(.bac-timer-btn,.bac-notif-btn){color:#fff}
+html:not([data-theme="light"]) .nav-menu-bar{background:#fff}
+
+/* البطاقات */
+html:not([data-theme="light"]) .card::before{filter:brightness(0) invert(1);opacity:.45}
+html:not([data-theme="light"]) .card:not(.card-empty):hover{border-color:var(--accent)}
+html:not([data-theme="light"]) .mini-card{background:rgba(255,255,255,.06)}
+html:not([data-theme="light"]) .mini-card:hover{border-color:var(--accent)}
+html:not([data-theme="light"]) .bac-smart-recent .bac-chip{background:rgba(255,255,255,.06)}
+
+/* العناوين والعد التنازلي والتذييل */
+html:not([data-theme="light"]) .hero h1::before{background:linear-gradient(270deg,transparent,#fff)}
+html:not([data-theme="light"]) :is(.bac-flip-face,.bac-countdown-title){color:#fff}
+html:not([data-theme="light"]) footer::before{filter:grayscale(1) brightness(1.6)}
+
+
+
+
+/* ===== لون إطار كل شعبة ===== */
+html .branches .card[data-branch-key="math"]{border-color:#22e66b}
+html .branches .card[data-branch-key="science"]{border-color:#33b0ff}
+html .branches .card[data-branch-key="technical"]{border-color:#ffa43a}
+html .branches .card[data-branch-key="economy"]{border-color:#b07aff}
+
+
+/* ===== لون موجة كل شعبة ===== */
+html .branches .card[data-branch-key]::before{filter:none;opacity:1}
+
+html .branches .card[data-branch-key="math"]::before{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322e66b' stop-opacity='.3'/%3E%3Cstop offset='1' stop-color='%2322e66b' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H190C140 40 90 70 55 110 30 140 10 170 0 200Z' fill='url(%23g)'/%3E%3Cpath d='M0 200C10 170 30 140 55 110 90 70 140 40 190 0' fill='none' stroke='%2322e66b' stroke-opacity='.45'/%3E%3C/svg%3E") left top / 68% auto no-repeat;
+}
+html .branches .card[data-branch-key="science"]::before{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2333b0ff' stop-opacity='.3'/%3E%3Cstop offset='1' stop-color='%2333b0ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H190C140 40 90 70 55 110 30 140 10 170 0 200Z' fill='url(%23g)'/%3E%3Cpath d='M0 200C10 170 30 140 55 110 90 70 140 40 190 0' fill='none' stroke='%2333b0ff' stroke-opacity='.45'/%3E%3C/svg%3E") left top / 68% auto no-repeat;
+}
+html .branches .card[data-branch-key="technical"]::before{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffa43a' stop-opacity='.3'/%3E%3Cstop offset='1' stop-color='%23ffa43a' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H190C140 40 90 70 55 110 30 140 10 170 0 200Z' fill='url(%23g)'/%3E%3Cpath d='M0 200C10 170 30 140 55 110 90 70 140 40 190 0' fill='none' stroke='%23ffa43a' stroke-opacity='.45'/%3E%3C/svg%3E") left top / 68% auto no-repeat;
+}
+html .branches .card[data-branch-key="economy"]::before{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23b07aff' stop-opacity='.3'/%3E%3Cstop offset='1' stop-color='%23b07aff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H190C140 40 90 70 55 110 30 140 10 170 0 200Z' fill='url(%23g)'/%3E%3Cpath d='M0 200C10 170 30 140 55 110 90 70 140 40 190 0' fill='none' stroke='%23b07aff' stroke-opacity='.45'/%3E%3C/svg%3E") left top / 68% auto no-repeat;
+}

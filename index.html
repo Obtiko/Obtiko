@@ -309,51 +309,6 @@ html[data-theme="light"] .obt-welcome-note{background:rgba(255,138,31,.08)}
     © 2026 Obtiko
 </footer>
 
-<script>
-(function () {
-  var KEY = 'obtiko_welcome_seen_v16';
-  var force = /[?&]welcome=1(&|$)/.test(location.search);
-  try { if (!force && localStorage.getItem(KEY)) return; } catch (e) { if (!force) return; }
-
-  function build() {
-    var overlay = document.createElement('div');
-    overlay.className = 'obt-welcome-overlay';
-    overlay.innerHTML =
-      '<div class="obt-welcome" role="dialog" aria-modal="true" aria-labelledby="obtWelcomeTitle">' +
-        '<div class="obt-welcome-icon"><svg class="obt-scene" viewBox="0 12 200 138" aria-hidden="true"><defs><radialGradient id="obtFg" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#ffe680"/><stop offset=".6" stop-color="#ffcc33"/><stop offset="1" stop-color="#f5a81c"/></radialGradient><radialGradient id="obtGl" cx="100" cy="92" r="105" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe680" stop-opacity=".55"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></radialGradient><radialGradient id="obtRy" cx="100" cy="92" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3b0" stop-opacity=".75"/><stop offset="1" stop-color="#ffc933" stop-opacity="0"/></radialGradient><radialGradient id="obtFl" cx="100" cy="94" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="obtLid" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#5a6577"/><stop offset=".5" stop-color="#3a4351"/><stop offset="1" stop-color="#262d38"/></linearGradient><linearGradient id="obtSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="obtBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5463"/><stop offset="1" stop-color="#1b2129"/></linearGradient><linearGradient id="obtRim" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c2" stop-opacity=".95"/><stop offset="1" stop-color="#fff6c2" stop-opacity="0"/></linearGradient><radialGradient id="obtLg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffe680" stop-opacity=".9"/><stop offset="1" stop-color="#ffc933" stop-opacity="0"/></radialGradient><clipPath id="obtMc"><ellipse cx="100" cy="77" rx="6" ry="8"/></clipPath></defs><ellipse cx="100" cy="147.5" rx="66" ry="3.2" fill="#000" opacity=".28"/><circle class="sc-glow" cx="100" cy="92" r="105" fill="url(#obtGl)"/><g class="sc-rays" fill="url(#obtRy)"><path d="M100 92 L-17.4 79.7 L-12.2 55.5 Z"/><path d="M100 92 L-0.1 29.5 L15.1 10.0 Z"/><path d="M100 92 L37.5 -8.1 L59.6 -18.9 Z"/><path d="M100 92 L87.7 -25.4 L112.3 -25.4 Z"/><path d="M100 92 L140.4 -18.9 L162.5 -8.1 Z"/><path d="M100 92 L184.9 10.0 L200.1 29.5 Z"/><path d="M100 92 L212.2 55.5 L217.4 79.7 Z"/></g><g class="sc-spw"><g class="sc-sp sc-sp1"><path d="M26 27 L27.96 32.04 L33 34 L27.96 35.96 L26 41 L24.04 35.96 L19 34 L24.04 32.04Z" fill="#ffd54a"/></g><g class="sc-sp sc-sp2"><path d="M176 22 L177.68 26.32 L182 28 L177.68 29.68 L176 34 L174.32 29.68 L170 28 L174.32 26.32Z" fill="#ffe27a"/></g><g class="sc-sp sc-sp3"><path d="M184 79 L185.4 82.6 L189 84 L185.4 85.4 L184 89 L182.6 85.4 L179 84 L182.6 82.6Z" fill="#ffd54a"/></g><g class="sc-sp sc-sp4"><path d="M16 81.5 L17.26 84.74 L20.5 86 L17.26 87.26 L16 90.5 L14.74 87.26 L11.5 86 L14.74 84.74Z" fill="#ffe27a"/></g></g><g class="sc-hands"><g class="sc-hand sc-h1"><ellipse cx="40" cy="118" rx="8" ry="7" fill="url(#obtFg)" stroke="#c98412" stroke-opacity=".6" stroke-width="1.4"/></g><g class="sc-hand sc-h2"><ellipse cx="160" cy="118" rx="8" ry="7" fill="url(#obtFg)" stroke="#c98412" stroke-opacity=".6" stroke-width="1.4"/></g></g><g class="sc-face"><circle cx="100" cy="58" r="34" fill="url(#obtFg)" stroke="#c98412" stroke-opacity=".6" stroke-width="1.6"/><ellipse cx="88" cy="38" rx="13" ry="5.5" fill="#fff" opacity=".2" transform="rotate(-24 88 38)"/><path class="sc-brow" d="M77 46 Q84 43.5 91 45" stroke="#5b2a0c" stroke-width="2.4" stroke-linecap="round" fill="none"/><path class="sc-brow" d="M123 46 Q116 43.5 109 45" stroke="#5b2a0c" stroke-width="2.4" stroke-linecap="round" fill="none"/><g class="sc-ey"><ellipse cx="86" cy="56" rx="3.8" ry="4.4" fill="#5b2a0c"/><circle cx="87.2" cy="54.6" r="1.2" fill="#fff"/></g><g class="sc-ey"><ellipse cx="114" cy="56" rx="3.8" ry="4.4" fill="#5b2a0c"/><circle cx="115.2" cy="54.6" r="1.2" fill="#fff"/></g><path class="sc-sm" d="M91 72 Q100 75 109 72" stroke="#5b2a0c" stroke-width="2.6" stroke-linecap="round" fill="none"/><g class="sc-mo"><ellipse cx="100" cy="77" rx="6" ry="8" fill="#5b2a0c" stroke="#5b2a0c" stroke-width="2"/><ellipse cx="100" cy="83.5" rx="4.2" ry="3" fill="#e0742f" clip-path="url(#obtMc)"/></g><circle class="sc-fglow" cx="100" cy="58" r="34" fill="url(#obtFl)"/></g><g class="sc-lap"><rect x="62" y="133" width="76" height="6" rx="3" fill="#161b22"/><rect x="52" y="88" width="96" height="48" rx="7" fill="url(#obtLid)" stroke="#7b8797" stroke-opacity=".55" stroke-width="1.2"/><rect x="52" y="88" width="96" height="48" rx="7" fill="url(#obtSheen)"/><rect x="55" y="91" width="90" height="42" rx="4.5" fill="none" stroke="#fff" stroke-opacity=".07"/><path d="M58 88.6 H142" stroke="#fff" stroke-opacity=".35" stroke-linecap="round"/><rect x="38" y="138" width="124" height="7" rx="3.5" fill="url(#obtBase)" stroke="#7b8797" stroke-opacity=".45"/><rect x="86" y="139.2" width="28" height="2.4" rx="1.2" fill="#0f1319" opacity=".6"/><circle class="sc-logo" cx="100" cy="112" r="7" fill="none" stroke="#8c97a6" stroke-width="1.6"/><circle class="sc-logo-dot" cx="100" cy="112" r="2.2" fill="#8c97a6" stroke="none"/><circle class="sc-logo2" cx="100" cy="112" r="17" fill="url(#obtLg)"/><rect class="sc-rim" x="52" y="74" width="96" height="16" fill="url(#obtRim)"/></g></svg></div>' +
-        '<h2 id="obtWelcomeTitle">أهلاً بك في Obtiko!</h2>' +
-        '<p>سعداء بوجودك معنا! نتطلع إلى أن نكون جزءاً من نجاحك وتفوقك الدراسي.</p>' +
-        '<div class="obt-welcome-note"><svg class="obt-note-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>' +
-          '<div>الموقع في نسخته الأولية، وقد يحتوي على بعض الأخطاء. نعمل على تحسينه باستمرار.</div></div>' +
-        '<div class="obt-welcome-bye">وفقك الله!</div>' +
-        '<button type="button" class="obt-welcome-btn">بسم الله</button>' +
-      '</div>';
-    document.body.appendChild(overlay);
-
-    function close() {
-      overlay.classList.remove('show');
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', onKey);
-      setTimeout(function () { overlay.remove(); }, 450);
-    }
-    function onKey(e) { if (e.key === 'Escape') close(); }
-
-    overlay.querySelector('.obt-welcome-btn').addEventListener('click', close);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    document.addEventListener('keydown', onKey);
-
-    setTimeout(function () {
-      overlay.classList.add('show');
-      document.body.style.overflow = 'hidden';
-      overlay.querySelector('.obt-welcome-btn').focus();
-      if (!force) { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
-    }, 700);
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
-  else build();
-})();
-</script>
 
 </body>
 

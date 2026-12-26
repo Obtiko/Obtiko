@@ -57,8 +57,24 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k.indexOf('obtiko-shell-') === 0; })
       .map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(refreshCode).then(function () { return self.clients.claim(); }));
 });
+
+/* عند إصدار جديد: جدّد كل الصفحات وملفات الكود المحفوظة (الصور و PDF تبقى) */
+function refreshCode() {
+  return caches.open(RUN).then(function (c) {
+    return c.keys().then(function (reqs) {
+      return Promise.all(reqs.map(function (q) {
+        var u = new URL(q.url);
+        if (u.origin !== self.location.origin) return;
+        /* نسخ الإصدارات القديمة تُحذف */
+        if (u.searchParams.has('v') && u.searchParams.get('v') !== V) return c.delete(q);
+        if (/\.[a-z0-9]+$/i.test(u.pathname) && !/\.(js|css|json|html)$/i.test(u.pathname)) return;
+        return get(q.url).then(function (r) { return put(q.url, r); }).catch(function () {});
+      }));
+    });
+  }).catch(function () {});
+}
 
 /* الصفحات: الشبكة أولًا (مع مهلة إن وُجدت نسخة)، ثم المحفوظ، ثم صفحة «بدون اتصال» */
 function page(e) {
@@ -117,6 +133,8 @@ function pdf(req) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' && req.method !== 'HEAD') return;
+  /* طلبات التحقق من التحديث تذهب إلى الشبكة مباشرة */
+  if (req.cache === 'no-store' || url.pathname === '/version.json') return;
   if (/\.pdf$/i.test(url.pathname)) { e.respondWith(pdf(req)); return; }
   if (req.method !== 'GET' || req.headers.has('range')) return;
   var same = url.origin === self.location.origin;
