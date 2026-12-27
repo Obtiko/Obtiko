@@ -255,7 +255,8 @@ function showBanner(qa) {
     '<span class="bac-phq-bar"></span>';
   el.querySelector('.bac-phq-q').textContent = emoji + ' ' + qa[0];
   el.querySelector('.bac-phq-a').textContent = qa[1];
-  document.body.appendChild(el);
+  /* داخل القارئ حتى تظهر أيضًا في وضع ملء الشاشة */
+  document.querySelector('.bac-rd.open').appendChild(el);
   active = el;
 
   var timer = setTimeout(function () { removeBanner(el); }, AUTO_HIDE);
@@ -277,7 +278,8 @@ function showBanner(qa) {
 
 /* ---------- الفحص الدوري ---------- */
 function check() {
-  if (active || document.hidden) return;
+  /* اللافتات تظهر داخل القارئ فقط */
+  if (active || document.hidden || !document.querySelector('.bac-rd.open')) return;
   var s = load();
   if (!s || !Array.isArray(s.order) || s.order.length !== QA.length) return;
   if (Date.now() < s.nextAt) return;
@@ -297,5 +299,9 @@ function check() {
 
 check();
 setInterval(check, CHECK_EVERY);
+window.addEventListener('bac-reader-change', function () {
+  if (document.querySelector('.bac-rd.open')) { check(); return; }
+  if (active) { active.remove(); active = null; }
+});
 document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 })();
