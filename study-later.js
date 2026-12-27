@@ -342,7 +342,6 @@ function toggleTopic(opt, id) {
 
 /* تتحدث الواجهة فورًا، والكتابة تُرسل في الخلفية؛ عند الرفض نتراجع ونُظهر السبب */
 function addItem(id, data, link, newTab, msg) {
-    if (data.kind === 'topic' && window.BacPdf) window.BacPdf.save(link);
   var ref = docRef(id);
   removeReminderNotif(id);
   saved.set(id, data); refreshButton(); toast(msg);
@@ -357,7 +356,6 @@ function addItem(id, data, link, newTab, msg) {
 }
 function removeItem(id, msg) {
   var old = saved.get(id);
-    if (old && old.kind === 'topic' && window.BacPdf) window.BacPdf.remove(old.targetUrl);
   saved.delete(id); refreshButton(); toast(msg);
   removeReminderNotif(id);
   docRef(id).delete().catch(function (err) {
@@ -432,7 +430,8 @@ function notifyChange() { try { window.dispatchEvent(new CustomEvent('bac-sl-cha
 var BOOKMARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 function ensureHeaderButton() {
   var context = getPageContext();
-  if (!context) return;
+  /* سلاسل التمارين (I_) بلا زر حفظ */
+  if (!context || /\/I_[^\/]*(?:\.html)?\/?$/.test(location.pathname)) return;
   ensureStyles();
 
   btnEl = document.getElementById('bacSlBtn');

@@ -174,6 +174,7 @@ function buildCard(book, eager) {
     var card = document.createElement("div");
     card.className = "book-card";
     card.dataset.id = book._id;
+    card.dataset.pdf = book.pdf;
 
     var coverWrap = document.createElement("div");
     coverWrap.className = "book-cover-wrap";

@@ -73,23 +73,38 @@ document.addEventListener('click', function (e) {
   say(t.id === 'bacTlFab' ? 'المترجم يحتاج إلى الإنترنت.' : 'هذا الإجراء يحتاج إلى الإنترنت.');
 }, true);
 
-/* ───── ملفات PDF ───── */
+/* ───── التنزيل للقراءة دون إنترنت ───── */
 if (!window.caches) return;
-/* يستعملها زر «حفظ» في الموقع (study-later.js) */
-window.BacPdf = {
-  save: function (url) {
-    if (!/\.pdf($|\?)/i.test(url)) return;
-    if (!navigator.onLine) return say('اتصل بالإنترنت ليُحفظ الملف على جهازك.');
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    caches.open(PDFS).then(function (c) {
-      return fetch(url).then(function (r) {
-        if (r.status !== 200) throw new Error('http');
-        return c.put(url, r);
-      });
-    }).then(function () { say('الموضوع جاهز للقراءة بدون إنترنت.'); })
-      .catch(function () { say('لم يُحفظ الملف على الجهاز. تحقّق من الاتصال والمساحة.'); });
+function abs(u) { return new URL(u, location.href).href.split('#')[0]; }
+/* ملفات PDF في مخزن دائم، والصور في مخزن الموقع الذي يقرأ منه service-worker */
+function store(u) { return caches.open(/\.pdf($|\?)/i.test(u) ? PDFS : 'obtiko-run-1'); }
+window.BacOffline = {
+  has: function (urls) {
+    return Promise.all(urls.map(function (u) {
+      u = abs(u);
+      return store(u).then(function (c) { return c.match(u, { ignoreVary: true }); });
+    })).then(function (hits) { return hits.every(Boolean); });
   },
-  remove: function (url) { caches.open(PDFS).then(function (c) { return c.delete(url, { ignoreVary: true }); }); }
+  save: function (urls) {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    return urls.reduce(function (p, u) {
+      u = abs(u);
+      return p.then(function () { return store(u); }).then(function (c) {
+        return c.match(u, { ignoreVary: true }).then(function (hit) {
+          return hit || fetch(u).then(function (r) {
+            if (r.status !== 200) throw new Error('http');
+            return c.put(u, r);
+          });
+        });
+      });
+    }, Promise.resolve());
+  },
+  remove: function (urls) {
+    return Promise.all(urls.map(function (u) {
+      u = abs(u);
+      return store(u).then(function (c) { return c.delete(u, { ignoreVary: true }); });
+    }));
+  }
 };
 var open = window.bacOpenReader;
 if (open) window.bacOpenReader = function (o) {

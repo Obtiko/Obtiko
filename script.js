@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '25';
+  var BAC_VER = '27';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -362,41 +362,23 @@
     });
   }
 
-  window.downloadTopic = function (event, filePath, fileName) {
+  /* «تنزيل» = حفظ نسخة داخل الموقع للقراءة دون إنترنت (وليس في ملفات الجهاز) */
+  window.downloadTopic = function (event, filePath) {
     if (event) { event.preventDefault(); event.stopPropagation(); }
     const btn = event ? event.currentTarget : null;
     if (btn && btn.dataset.busy === '1') return;
-
     const textEl = btn ? btn.querySelector('span') : null;
-    const originalText = textEl ? textEl.textContent : null;
-
-    if (btn) {
-      btn.dataset.busy = '1';
-      btn.disabled = true;
-      btn.classList.add('loading');
-      if (textEl) textEl.textContent = 'جارٍ التنزيل…';
-    }
-
-    triggerFileDownload(filePath, fileName).then(function () {
-      showToast('تم تنزيل: ' + (fileName || 'الملف') + ' ✅');
-      if (btn) {
-        btn.classList.remove('loading');
-        btn.classList.add('done');
-        if (textEl) textEl.textContent = 'تم التنزيل ✅';
-      }
+    const original = textEl ? textEl.textContent : '';
+    if (btn) { btn.dataset.busy = '1'; btn.classList.add('loading'); }
+    if (textEl) textEl.textContent = 'جارٍ التنزيل…';
+    const job = window.BacOffline ? window.BacOffline.save([filePath]) : Promise.reject(new Error('offline'));
+    job.then(function () {
+      showToast('تم التنزيل، يمكنك تصفحه دون إنترنت ✅');
     }).catch(function () {
-      showToast('تعذّر تنزيل الملف، سيتم فتحه في نافذة جديدة', 'err');
-      if (btn) btn.classList.remove('loading');
-      safeRun(function () { window.open(filePath, '_blank'); });
-    }).finally(function () {
-      if (btn) {
-        setTimeout(function () {
-          btn.classList.remove('done');
-          btn.disabled = false;
-          btn.dataset.busy = '0';
-          if (textEl && originalText) textEl.textContent = originalText;
-        }, 1600);
-      }
+      showToast('تعذّر التنزيل. تحقّق من الاتصال والمساحة', 'err');
+    }).then(function () {
+      if (btn) { btn.dataset.busy = '0'; btn.classList.remove('loading'); }
+      if (textEl) textEl.textContent = original;
     });
   };
 
@@ -427,7 +409,7 @@
         const name = fileNames[i];
         const url = folderName + '/' + name;
         try {
-          await triggerFileDownload(url, name);
+          await window.BacOffline.save([url]);
           done++;
         } catch (e) {
           failed++;
@@ -535,7 +517,7 @@
       if (!src) return;
       dlBtn.dataset.busy = '1';
       const name = baseName(src);
-      triggerFileDownload(src, name).then(function () {
+      window.BacOffline.save([src]).then(function () {
         showToast('تم تنزيل الصورة ✅');
       }).catch(function () {
         showToast('تعذّر تنزيل الصورة، سيتم فتحها في نافذة جديدة', 'err');
@@ -767,7 +749,7 @@
         dlBtn.dataset.busy = '1';
         const src = img.getAttribute('src');
         const name = baseName(src);
-        triggerFileDownload(src, name).then(function () {
+        window.BacOffline.save([src]).then(function () {
           showToast('تم تنزيل الصورة ✅');
         }).catch(function () {
           showToast('تعذّر تنزيل الصورة، سيتم فتحها في نافذة جديدة', 'err');
@@ -2451,7 +2433,8 @@ window.addEventListener('bac-reader-change', function () {
     }
 
 
-    var saveCtx = !!qs('.lessons') || (!!qs('.subjects') && !!qs('.topic-card'));
+    var saveCtx = !/\/I_[^\/]*(?:\.html)?\/?$/.test(location.pathname) &&
+      (!!qs('.lessons') || (!!qs('.subjects') && !!qs('.topic-card')));
     if (!ownFb && saveCtx) {
       document.body.classList.add('bac-save-page');
       if (!document.getElementById('bacSlBtn')) {

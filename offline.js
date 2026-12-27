@@ -5,13 +5,6 @@
 if (window.__obtOffline || !window.caches || /\/admin/.test(location.pathname)) return;
 window.__obtOffline = true;
 
-/* التنزيل يحفظ نسخة داخل الموقع أيضًا، حتى تُقرأ بدون إنترنت */
-var download = window.downloadTopic;
-if (download) window.downloadTopic = function (e, path) {
-  download.apply(this, arguments);
-  if (navigator.onLine && window.BacPdf) window.BacPdf.save(path);
-};
-
 /* أزرار الوحدات في صفحات I_ و P_ : مفتاح الزر ← بداية أسماء ملفاته */
 var UNITS = {
   exp: 'اسية', log: 'لوغارتمية', seq: 'متتاليات', num: 'z', prob: 'احتمالات', cplx: 'مركبة',
@@ -22,7 +15,7 @@ var UNITS = {
   ethics: 'ethics in busniss', safety: 'safety first', astronomy: 'astronomy'
 };
 var UNIT_SEL = '.im-unit-card,.ip-unit-card,.is-unit-card,.ii-unit-card,.pe-unit-card';
-var ONLINE_ONLY = /^(chat|library|add-files|submit-summary|study-later)$/i;
+var ONLINE_ONLY = /^(chat|add-files|submit-summary|study-later)$/i;
 
 var files = [], memo = {}, timer, watcher, run = 0;
 
@@ -40,7 +33,7 @@ function readFiles() {
     lists.forEach(function (keys) {
       keys.forEach(function (req) {
         var p = clean(new URL(req.url));
-        if (p.indexOf('/branches/') > -1 && /\.(pdf|jpe?g|png)$/.test(p)) files.push(p);
+        if ((p.indexOf('/branches/') > -1 || p.indexOf('/obtiko-files/') > -1) && /\.(pdf|jpe?g|png)$/.test(p)) files.push(p);
       });
     });
   });
@@ -109,6 +102,7 @@ function filter() {
   });
   each('a.nav-menu-item, a.bac-chip, a.resource-card, a.teacher-card', function (el) { check(el, el.href); });
 
+  each('.book-card', function (el) { show(el, files.indexOf(clean(new URL(el.dataset.pdf, location.href))) > -1); });
   each('.topic-card', function (el) {
     var m = /window\.open\('([^']+)'/.exec(el.getAttribute('onclick') || '');
     show(el, !!m && files.indexOf(clean(new URL(m[1], location.href))) > -1);

@@ -42,6 +42,7 @@ var IC = {
   timer: ico('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/>'),
   save: ico('<path d="M6 3h12v18l-6-4.5L6 21z"/>'),
   fs: ico('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+  print: ico('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>'),
   dl: ico('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>')
 };
 
@@ -81,8 +82,8 @@ var CSS =
 '.bac-rd-grp .bac-rd-btn.on{background:var(--accent);color:#000;box-shadow:0 0 14px var(--accent-glow)}' +
 '.bac-rd-x{border-color:var(--danger);color:var(--danger);flex-shrink:0}' +
 '.bac-rd-x:hover{background:var(--danger-bg)}' +
-'.bac-rd-dl{border-color:var(--accent);background:var(--accent);color:#000;padding:0 14px;box-shadow:0 4px 16px var(--accent-glow)}' +
-'.bac-rd-dl:hover{background:var(--accent);box-shadow:0 6px 22px var(--accent-glow);transform:translateY(-2px)}' +
+'.bac-rd-menu{position:absolute;top:calc(100% + 6px);left:10px;display:flex;flex-direction:column;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:14px;background:var(--card-bg);box-shadow:0 14px 34px rgba(0,0,0,.4)}' +
+'.bac-rd-menu[hidden]{display:none}' +
 '.bac-rd-lb{display:none}' +
 '.bac-rd-zv{min-width:58px;direction:ltr;font-variant-numeric:tabular-nums;font-size:13px}' +
 '.bac-rd-bdg{direction:ltr;font-size:11.5px;font-variant-numeric:tabular-nums}' +
@@ -130,7 +131,6 @@ var CSS =
   '.bac-rd-end{justify-content:space-between;gap:6px}' +
   '.bac-rd-title{font-size:14px}' +
   '.bac-rd-btn{min-width:36px;height:36px;padding:0 7px}' +
-  '.bac-rd-dl{padding:0 12px}' +
   '.bac-rd-in{width:40px;height:32px}' +
   '.bac-rd-zv{min-width:48px;font-size:12px}' +
   '.bac-rd-scroll{padding:10px 6px 44px}' +
@@ -237,9 +237,14 @@ function build() {
           '<button type="button" class="bac-rd-btn"data-a="nature" id="bacRdNature" aria-label="أصوات طبيعية للتركيز" title="أصوات طبيعية للتركيز">' + IC.nature + '</button>' +
           '<button type="button" class="bac-rd-btn" data-a="timer" id="bacRdTimer" aria-label="مؤقت الدراسة" title="مؤقت الدراسة">' + IC.timer + '<span class="bac-rd-bdg" id="bacRdTimerBdg"></span></button>' +
           '<button type="button" class="bac-rd-btn" data-a="save" id="bacRdSave" title="حفظ للدراسة لاحقًا" aria-label="حفظ للدراسة لاحقًا" style="display:none">' + IC.save + '<span class="bac-rd-lb" id="bacRdSaveTxt" style="display:none">حفظ</span></button>' +
+            '<button type="button" class="bac-rd-btn" data-a="off" id="bacRdDl" aria-label="تنزيل للقراءة دون إنترنت" title="تنزيل للقراءة دون إنترنت">' + IC.dl + '</button>' +
+          '<button type="button" class="bac-rd-btn" data-a="pmenu" id="bacRdPrint" aria-label="طباعة أو تحميل على الجهاز" title="طباعة أو تحميل على الجهاز">' + IC.print + '</button>' +
           '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" aria-label="ملء الشاشة" title="ملء الشاشة">' + IC.fs + '</button>' +
         '</div>' +
-        '<button type="button" class="bac-rd-btn bac-rd-dl" data-a="dl" id="bacRdDl" title="تنزيل">' + IC.dl + '<span class="bac-rd-lb" id="bacRdDlTxt">تنزيل</span></button>' +
+      '</div>' +
+      '<div class="bac-rd-menu" id="bacRdMenu" hidden>' +
+        '<button type="button" class="bac-rd-btn" data-a="print">' + IC.print + 'طباعة</button>' +
+        '<button type="button" class="bac-rd-btn" data-a="dl">' + IC.dl + 'تحميل على الجهاز</button>' +
       '</div>' +
       '<span class="bac-rd-prog" id="bacRdProg"></span>' +
     '</div>' +
@@ -250,12 +255,14 @@ function build() {
     '</div>';
   document.body.appendChild(root);
 
-  ['Title', 'Scroll', 'Pages', 'Page', 'Total', 'Zoom', 'Msg', 'Toast', 'Dl', 'DlTxt', 'Fs', 'Save', 'SaveTxt', 'Prog', 'Nature', 'Timer', 'TimerBdg']
+  ['Title', 'Scroll', 'Pages', 'Page', 'Total', 'Zoom', 'Msg', 'Toast', 'Dl', 'Print', 'Menu', 'Fs', 'Save', 'SaveTxt', 'Prog', 'Nature', 'Timer', 'TimerBdg']
     .forEach(function (k) { el[k] = $('bacRd' + k); });
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-a]') : null;
-    if (b && S) act(b.getAttribute('data-a'));
+    var a = b && b.getAttribute('data-a');
+    if (a !== 'pmenu') el.Menu.hidden = true;
+    if (b && S) act(a);
   });
 
   var raf = 0;
@@ -352,7 +359,7 @@ function saveToggle() {
 function syncSave() {
   if (!root || !el.Save) return;
   var SL = window.BacStudyLater;
-  el.Save.style.display = '';
+  el.Save.style.display = /\/I_[^\/]*(?:\.html)?\/?$/.test(location.pathname) ? 'none' : '';
   var on = !!(S && SL && SL.ready && SL.isSavedForReader(S.o));
   el.Save.classList.toggle('on', on);
   el.SaveTxt.textContent = on ? 'محفوظ' : 'حفظ';
@@ -409,6 +416,9 @@ function act(a) {
     case 'fitw': fitWidth(); break;
     case 'fitp': fitPage(); break;
     case 'dl': download(); break;
+    case 'off': offline(); break;
+    case 'print': printDoc(); break;
+    case 'pmenu': el.Menu.hidden = !el.Menu.hidden; break;
     case 'fs': toggleFs(); break;
     case 'save': saveToggle(); break;
     case 'nature': if (window.bacToggleNature) window.bacToggleNature(); setTimeout(syncExt, 60); break;
@@ -436,9 +446,10 @@ function open(o) {
   el.Page.value = '1';
   el.Zoom.textContent = '100%';
   el.Prog.style.width = '0';
-  el.DlTxt.textContent = 'تنزيل';
-  el.Dl.title = S.type === 'images' ? 'تنزيل كل الصور في ملف PDF واحد' : 'تنزيل الملف';
-  el.Dl.disabled = false;
+  el.Dl.classList.remove('on');
+  el.Print.disabled = false;
+  el.Menu.hidden = true;
+  syncOff();
   el.Toast.className = 'bac-rd-toast';
 
   prevOverflow = document.body.style.overflow;
@@ -457,6 +468,7 @@ function open(o) {
 }
 
 function cleanup() {
+  clearPrint();
   if (!S) return;
   S.token = 0;
   if (S.io) S.io.disconnect();
@@ -736,6 +748,81 @@ function unloadPdf(p) {
 }
 
 /* ---------------------------------------------------------
+   التنزيل دون إنترنت والطباعة
+   --------------------------------------------------------- */
+function files() {
+  return S.type === 'pdf' ? [abs(S.o.src)] : S.o.sources.map(function (x) { return abs(x.src); });
+}
+function syncOff() {
+  if (!S || !window.BacOffline) return;
+  var tok = S.token;
+  window.BacOffline.has(files()).then(function (yes) {
+    if (!S || S.token !== tok) return;
+    el.Dl.classList.toggle('on', yes);
+    el.Dl.title = yes ? 'منزَّل (متاح دون إنترنت)' : 'تنزيل للقراءة دون إنترنت';
+  }).catch(function () {});
+}
+function offline() {
+  var O = window.BacOffline;
+  if (!O) { toast('التنزيل غير متاح في هذا المتصفح', { err: true }); return; }
+  var list = files(), pdf = S.type === 'pdf';
+  if (el.Dl.classList.contains('on')) {
+    if (!pdf) { toast('متاح دون إنترنت ✅'); return; }
+    if (confirm('هذا الملف منزَّل. هل تريد حذف النسخة المنزَّلة؟')) O.remove(list).then(syncOff);
+    return;
+  }
+  toast('جارٍ التنزيل…', { sticky: true });
+  O.save(list).then(function () { toast('تم التنزيل، يمكنك تصفحه دون إنترنت ✅'); syncOff(); })
+    .catch(function () { toast('تعذّر التنزيل. تحقّق من الاتصال والمساحة', { err: true }); });
+}
+
+/* الطباعة: نحوّل الصفحات إلى صور داخل حاوية لا تظهر إلا على الورق (تعمل على الهاتف أيضًا) */
+var PRINT_CSS = '#bacPrint{display:none}@media print{@page{margin:8mm}html,html[data-theme],body{background:#fff!important;overflow:visible!important}' +
+  'body>*:not(#bacPrint){display:none!important}#bacPrint{display:block!important}' +
+  '#bacPrint img{display:block;width:100%;max-height:100vh;object-fit:contain;margin:0 auto;break-after:page;page-break-after:always}}';
+var MAX_PRINT = 60;
+function clearPrint() { var n = $('bacPrint'); if (n) n.remove(); }
+function printDoc() {
+  if (S.busyPrint) return;
+  if (!S.n || (S.type === 'pdf' && !S.doc)) { toast('انتظر حتى يكتمل تحميل الملف'); return; }
+  if (S.type === 'pdf' && S.n > MAX_PRINT) { toast('الملف كبير. حمّله على الجهاز ثم اطبع الصفحات التي تريدها', { err: true }); return; }
+  S.busyPrint = true;
+  clearPrint();
+  var tok = S.token, box = document.createElement('div'), i = 0, n = S.n;
+  box.id = 'bacPrint';
+  box.innerHTML = '<style>' + PRINT_CSS + '</style>';
+  function pageSrc(k) {
+    if (S.type !== 'pdf') return Promise.resolve(files()[k]);
+    return S.doc.getPage(k + 1).then(function (page) {
+      var vp = page.getViewport({ scale: 1500 / page.getViewport({ scale: 1 }).width });
+      var c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      return page.render({ canvasContext: c.getContext('2d'), viewport: vp, intent: 'print' }).promise.then(function () {
+        var url = c.toDataURL('image/jpeg', 0.9);
+        c.width = c.height = 0;
+        return url;
+      });
+    });
+  }
+  (function next() {
+    if (!S || S.token !== tok) return;
+    if (i >= n) {
+      S.busyPrint = false;
+      document.body.appendChild(box);
+      Promise.all([].map.call(box.querySelectorAll('img'), function (im) {
+        return im.decode ? im.decode().catch(function () {}) : null;
+      })).then(function () { el.Toast.classList.remove('show'); if (S && S.token === tok) window.print(); });
+      return;
+    }
+    toast('جارٍ تجهيز الطباعة… ' + (i + 1) + '/' + n, { sticky: true });
+    pageSrc(i).then(function (src) {
+      var im = new Image(); im.src = src; box.appendChild(im);
+      i++; next();
+    }).catch(function () { if (S) { S.busyPrint = false; toast('تعذّر تجهيز الطباعة', { err: true }); } });
+  })();
+}
+
+/* ---------------------------------------------------------
    التنزيل وملء الشاشة
    --------------------------------------------------------- */
 function download() {
@@ -822,13 +909,13 @@ function buildPdf(imgs) {
 function imagesToPdf() {
   if (S.busyPdf) return;
   S.busyPdf = true;
-  el.Dl.disabled = true;
+  el.Print.disabled = true;
   var tok = S.token, srcs = S.o.sources, out = [], i = 0, failed = 0, name = safeName(S.o.fileName || S.o.title, '.pdf');
   toast('جارٍ تجهيز ملف PDF… 0/' + srcs.length, { sticky: true });
   (function next() {
     if (!S || S.token !== tok) return;
     if (i >= srcs.length) {
-      S.busyPdf = false; el.Dl.disabled = false;
+      S.busyPdf = false; el.Print.disabled = false;
       if (!out.length) { toast('تعذّر تجهيز الملف', { err: true }); return; }
       try {
         saveBlob(buildPdf(out), name);
