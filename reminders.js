@@ -3,7 +3,7 @@
 'use strict';
 /* ↓↓ عدّل هذين السطرين قبل النشر ↓↓ */
 var PUSH_URL = 'https://obtiko-push.raoufshadow2008.workers.dev';
-var PUBLIC_KEY = 'PUT_PUBLIC_KEY_HERE';
+var PUBLIC_KEY = 'BGY58ZoBObteMWuhuI2ilUj__hknPgpOEHL9gg_GT32pylhGMFBXSAV41YetMYx-BIoCRfyx2b30u07Isp08zFQ';
 
 /* ما دام السطران لم يُعدَّلا، لا يظهر شيء للمستخدمين */
 if (/YOUR-NAME/.test(PUSH_URL) || /PUT_PUBLIC/.test(PUBLIC_KEY)) return;
