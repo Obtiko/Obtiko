@@ -11,7 +11,7 @@ var SHELL = ('style.css background.css script.js calculator.js library.js librar
   .split(' ').map(function (f) { return '/' + f; });
 /* ملفات يحمّلها script.js برقم الإصدار */
 var LAZY = ('emoji-icons background icons reader firebase-shared notifications study-later nature-sounds sci-calc ' +
-  'physics-banners translate feedback-poll pwa').split(' ').map(function (f) { return '/' + f + '.js?v=' + V; });
+  'physics-banners translate feedback-poll pwa reminders').split(' ').map(function (f) { return '/' + f + '.js?v=' + V; });
 var FB = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var CDN = [FB + 'app-compat.js', FB + 'auth-compat.js', FB + 'firestore-compat.js', FB + 'storage-compat.js',
@@ -174,6 +174,7 @@ self.addEventListener('message', function (e) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
+  if (event.action === 'later') return;
   var url = (event.notification.data && event.notification.data.url) || './';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
@@ -181,4 +182,90 @@ self.addEventListener('notificationclick', function (event) {
     }
     return self.clients.openWindow(url);
   }));
+});
+
+/* ───── تذكيرات الدراسة ───── */
+var REMINDERS = [
+  'واش راك؟ قريت اليوم ولا مزال؟ 👀',
+  'اضرب طلة على الملخصات.',
+  'ياك ما نسيتش بلي عندك باك؟😑',
+  'نوض تقرا بلا ما نوصيك.',
+  'واش من عذر عندك اليوم؟ 😒',
+  'غير نص ساعة، ما طلبناش بزاف.',
+  'وين راك غابر علينا؟🙄',
+  'واش بيها القراية اليوم؟😑',
+  'نتا ثاني كل يوم تقول غدوة؟',
+  'ارواح تقرا، مابقاش بزاف.',
+  'اليوم قراية ولا راحة كالعادة؟ 😒',
+  'ياو غير ابدا، ومن بعد ساهلة.',
+  'مازال ما فتحتش الكراس؟',
+  'حط التيليفون ومد يدك للكراس.',
+  'واش رايك تحل موضوع اليوم؟🤓',
+  'ياك تفاهمنا تقرا اليوم؟ 😢',
+  'رانا نفكروك برك، ما تزعفش.🥲',
+  'الباك يقرب ونتا تزيد ترقد. 😑',
+  'دير طلة على دروسك.',
+  'ما تخليش كلش لليلة الامتحان.',
+  'واش بيك؟ يخي كنت ناوي تقرا اليوم 🙄',
+  'ربع ساعة قراية، تقدر عليها؟',
+  'نوض قبل ما يروح النهار.',
+  'كمل وين حبست البارح.',
+  'رانا نستناو فيك. 👀',
+  'ما تقوليش مزال ما بديتش!',
+  'خلي التلفون يرتاح منك شوية.',
+  'كون قريت قد ما تقلب في التيليفون مشي خير؟...',
+  'أرواح نراجعو حاجة خفيفة.',
+  'واش، نحلو تمرين؟ 😉',
+  'ياك راك حاب تجيب الباك؟',
+  'ماشي لازم تقرا كلش، المهم ابدا.',
+  'بركاك من التخطيط وابدا تقرا.',
+  'القهوة واجدة؟ يلا نقراو. ☕',
+  'نهار آخر راح يفوت، رد بالك.',
+  'راك حافظ الريلز كثر من الدروس.😑',
+  'لازم اليوم....ماكانش غدوة.',
+  'حل تمرين وروح كمل رقادك. 🫩',
+  'قلت نفكرك قبل ما تنسى. 😑',
+  'واش حوال الرياضيات معاك؟',
+  'دير علينا طلة، طولت الغيبة.',
+  'ما تستناش حتى تجيك الرغبة باش تقرا.',
+  'واش راك تستنى؟ الأستاذ يجي للدار؟',
+  'نوض تقرا، ربي يفتح عليك. 🥲',
+  'غير بيناتنا، راك تقرا صح؟',
+  'ما تخليش الدروس يتراكمو عليك.',
+  'يخي قلت غير خمس دقايق في التيليفون؟',
+  'اقرا شوية باش ترقد مرتاح.',
+  'ما نسيناكش، بصح نتا نسيتنا. 🥲',
+  'خلاص ما نزيدوش نقلقوك، بصح روح تقرا.'
+];
+
+/* كيس عشوائي: لا تتكرر رسالة حتى تظهر كلها */
+function nextReminder() {
+  return caches.open('obtiko-remind').then(function (c) {
+    return c.match('/__remind').then(function (r) { return r ? r.json() : {}; }).then(function (s) {
+      var bag = s.bag || [];
+      if (!bag.length) {
+        bag = REMINDERS.map(function (_, i) { return i; });
+        for (var i = bag.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1)), t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+        }
+        if (bag[bag.length - 1] === s.last) bag.reverse();
+      }
+      var n = bag.pop();
+      return c.put('/__remind', new Response(JSON.stringify({ bag: bag, last: n })))
+        .then(function () { return REMINDERS[n]; });
+    });
+  });
+}
+function showReminder() {
+  return nextReminder().then(function (text) {
+    return self.registration.showNotification('Obtiko 📚', {
+      body: text, icon: '/icon-192.png', tag: 'obtiko-remind', renotify: true,
+      dir: 'rtl', lang: 'ar', vibrate: [120, 60, 120], data: { url: './' },
+      actions: [{ action: 'go', title: 'يلا نقرا 📚' }, { action: 'later', title: 'مشي ذرك' }]
+    });
+  });
+}
+self.addEventListener('push', function (e) { e.waitUntil(showReminder()); });
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'remind-test') e.waitUntil(showReminder());
 });
