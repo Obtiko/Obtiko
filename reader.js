@@ -82,8 +82,20 @@ var CSS =
 '.bac-rd-grp .bac-rd-btn.on{background:var(--accent);color:#000;box-shadow:0 0 14px var(--accent-glow)}' +
 '.bac-rd-x{border-color:var(--danger);color:var(--danger);flex-shrink:0}' +
 '.bac-rd-x:hover{background:var(--danger-bg)}' +
-'.bac-rd-menu{position:absolute;top:calc(100% + 6px);left:10px;display:flex;flex-direction:column;gap:6px;padding:8px;border:1.5px solid var(--border);border-radius:14px;background:var(--card-bg);box-shadow:0 14px 34px rgba(0,0,0,.4)}' +
+'.bac-rd-menu{position:absolute;z-index:8;top:50%;left:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;padding:24px;border:1px solid var(--empty-border);border-radius:20px;background:var(--card-bg);color:var(--text);box-shadow:0 0 0 100vmax rgba(0,0,0,.6)}' +
 '.bac-rd-menu[hidden]{display:none}' +
+'.bac-rd .bac-rd-menu .bac-rd-btn{border:1px solid var(--empty-border);background:transparent;color:var(--text);box-shadow:none;min-width:48px;height:48px;font-size:16px;border-radius:13px}' +
+'.bac-rd .bac-rd-menu .bac-rd-btn:hover{border-color:var(--text-secondary)}' +
+'.bac-rd .bac-rd-menu .bac-rd-go{background:var(--text);border-color:var(--text);color:var(--bg)}' +
+'.bac-rd-mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}' +
+'.bac-rd-mh h3{font-size:21px}' +
+'.bac-rd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;border-bottom:1px solid var(--empty-border);font-size:16px}' +
+'.bac-rd-row b{font-size:18px}' +
+'.bac-rd-step{display:flex;align-items:center;gap:8px;direction:ltr}' +
+'.bac-rd-step input{width:72px;height:48px;border-radius:13px;border:1px solid var(--empty-border);background:var(--bg);color:var(--text);text-align:center;font:bold 18px Arial,sans-serif;-moz-appearance:textfield}' +
+'.bac-rd-step input::-webkit-inner-spin-button{display:none}' +
+'.bac-rd-hint{margin-top:8px;font-size:13px;color:var(--text-secondary)}' +
+'.bac-rd-acts{display:flex;flex-direction:column;gap:10px;margin-top:20px}' +
 '.bac-rd-lb{display:none}' +
 '.bac-rd-zv{min-width:58px;direction:ltr;font-variant-numeric:tabular-nums;font-size:13px}' +
 '.bac-rd-bdg{direction:ltr;font-size:11.5px;font-variant-numeric:tabular-nums}' +
@@ -242,10 +254,7 @@ function build() {
           '<button type="button" class="bac-rd-btn" data-a="fs" id="bacRdFs" aria-label="ملء الشاشة" title="ملء الشاشة">' + IC.fs + '</button>' +
         '</div>' +
       '</div>' +
-      '<div class="bac-rd-menu" id="bacRdMenu" hidden>' +
-        '<button type="button" class="bac-rd-btn" data-a="print">' + IC.print + 'طباعة</button>' +
-        '<button type="button" class="bac-rd-btn" data-a="dl">' + IC.dl + 'تحميل على الجهاز</button>' +
-      '</div>' +
+      '<div class="bac-rd-menu" id="bacRdMenu" role="dialog" aria-label="طباعة" hidden></div>' +
       '<span class="bac-rd-prog" id="bacRdProg"></span>' +
     '</div>' +
     '<div class="bac-rd-body">' +
@@ -257,11 +266,13 @@ function build() {
 
   ['Title', 'Scroll', 'Pages', 'Page', 'Total', 'Zoom', 'Msg', 'Toast', 'Dl', 'Print', 'Menu', 'Fs', 'Save', 'SaveTxt', 'Prog', 'Nature', 'Timer', 'TimerBdg']
     .forEach(function (k) { el[k] = $('bacRd' + k); });
+  root.appendChild(el.Menu); /* خارج الشريط حتى تتوسّط الشاشة */
+  el.Menu.addEventListener('change', function () { setCount(0); });
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-a]') : null;
     var a = b && b.getAttribute('data-a');
-    if (a !== 'pmenu') el.Menu.hidden = true;
+    if (a !== 'pmenu' && (!el.Menu.contains(e.target) || /^(print|dl|pclose)$/.test(a))) el.Menu.hidden = true;
     if (b && S) act(a);
   });
 
@@ -389,6 +400,7 @@ function onKey(e) {
   var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
   if (e.key === 'Escape') {
     e.preventDefault();
+    if (!el.Menu.hidden) { el.Menu.hidden = true; return; }
     close();
     return;
   }
@@ -418,7 +430,9 @@ function act(a) {
     case 'dl': download(); break;
     case 'off': offline(); break;
     case 'print': printDoc(); break;
-    case 'pmenu': el.Menu.hidden = !el.Menu.hidden; break;
+    case 'pdec': setCount(-1); break;
+    case 'pinc': setCount(1); break;
+    case 'pmenu': if (el.Menu.hidden) printInfo(); else el.Menu.hidden = true; break;
     case 'fs': toggleFs(); break;
     case 'save': saveToggle(); break;
     case 'nature': if (window.bacToggleNature) window.bacToggleNature(); setTimeout(syncExt, 60); break;
@@ -777,18 +791,39 @@ function offline() {
 }
 
 /* الطباعة: نحوّل الصفحات إلى صور داخل حاوية لا تظهر إلا على الورق (تعمل على الهاتف أيضًا) */
-var PRINT_CSS = '#bacPrint{display:none}@media print{@page{margin:8mm}html,html[data-theme],body{background:#fff!important;overflow:visible!important}' +
+var PRINT_CSS = '#bacPrint{display:none}@media print{@page{size:A4;margin:8mm}html,html[data-theme],body{background:#fff!important;overflow:visible!important}' +
   'body>*:not(#bacPrint){display:none!important}#bacPrint{display:block!important}' +
   '#bacPrint img{display:block;width:100%;max-height:100vh;object-fit:contain;margin:0 auto;break-after:page;page-break-after:always}}';
 var MAX_PRINT = 60;
 function clearPrint() { var n = $('bacPrint'); if (n) n.remove(); }
+function setCount(d) {
+  var f = $('bacRdCount');
+  if (f) f.value = clamp((parseInt(f.value, 10) || 1) + d, 1, +f.max);
+}
+function printInfo() {
+  if (!S.n || (S.type === 'pdf' && !S.doc)) { toast('انتظر حتى يكتمل تحميل الملف'); return; }
+  var max = Math.min(S.n, MAX_PRINT);
+  el.Menu.innerHTML =
+    '<div class="bac-rd-mh"><h3>طباعة</h3><button type="button" class="bac-rd-btn" data-a="pclose" aria-label="إغلاق">' + IC.x + '</button></div>' +
+    '<div class="bac-rd-row"><span>عدد الصفحات</span><div class="bac-rd-step">' +
+      '<button type="button" class="bac-rd-btn" data-a="pdec" aria-label="إنقاص">' + IC.minus + '</button>' +
+      '<input type="number" id="bacRdCount" inputmode="numeric" min="1" max="' + max + '" value="' + max + '" aria-label="عدد الصفحات">' +
+      '<button type="button" class="bac-rd-btn" data-a="pinc" aria-label="زيادة">' + IC.plus + '</button>' +
+    '</div></div>' +
+    '<div class="bac-rd-row"><span>حجم الورق</span><b dir="ltr">A4</b></div>' +
+    (S.n > MAX_PRINT ? '<div class="bac-rd-hint">الحد الأقصى ' + MAX_PRINT + ' صفحة من أصل ' + S.n + '.</div>' : '') +
+    '<div class="bac-rd-acts">' +
+      '<button type="button" class="bac-rd-btn bac-rd-go" data-a="print">' + IC.print + 'طباعة</button>' +
+      '<button type="button" class="bac-rd-btn" data-a="dl">' + IC.dl + 'تحميل على الجهاز</button>' +
+    '</div>';
+  el.Menu.hidden = false;
+}
 function printDoc() {
   if (S.busyPrint) return;
   if (!S.n || (S.type === 'pdf' && !S.doc)) { toast('انتظر حتى يكتمل تحميل الملف'); return; }
-  if (S.type === 'pdf' && S.n > MAX_PRINT) { toast('الملف كبير. حمّله على الجهاز ثم اطبع الصفحات التي تريدها', { err: true }); return; }
   S.busyPrint = true;
   clearPrint();
-  var tok = S.token, box = document.createElement('div'), i = 0, n = S.n;
+  var tok = S.token, box = document.createElement('div'), i = 0, n = clamp(parseInt(($('bacRdCount') || {}).value, 10) || S.n, 1, Math.min(S.n, MAX_PRINT));
   box.id = 'bacPrint';
   box.innerHTML = '<style>' + PRINT_CSS + '</style>';
   function pageSrc(k) {
