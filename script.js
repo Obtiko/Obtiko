@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '36';
+  var BAC_VER = '38';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -889,6 +889,7 @@
     if (!qs('.topic-card')) return;
     applyVisitedTopicsState();
     document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.topic-download-btn')) return; /* التنزيل ليس زيارة */
       const card = e.target.closest ? e.target.closest('.topic-card') : null;
       if (card) markTopicVisited(card);
     }, true);
@@ -1068,11 +1069,45 @@
     } catch (e) {}
   }
 
+  /* استعمال الموقع بدون إنترنت: يُحفظ اليوم على الجهاز ثم يُرسل عند عودة الاتصال */
+  var BAC_OFF_KEY = 'obtiko_offline_days';
+  function bacToday() {
+    var n = new Date();
+    return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+  }
+  function bacOfflineDays() {
+    try { return JSON.parse(localStorage.getItem(BAC_OFF_KEY)) || []; } catch (e) { return []; }
+  }
+  function bacStoreOfflineDays(list) {
+    try { localStorage.setItem(BAC_OFF_KEY, JSON.stringify(list.slice(-50))); } catch (e) {}
+  }
+  function bacMarkOffline() {
+    if (navigator.onLine || /\/admin/.test(location.pathname)) return;
+    var list = bacOfflineDays(), d = bacToday();
+    if (list.indexOf(d) === -1) { list.push(d); bacStoreOfflineDays(list); }
+  }
+  function bacSendOffline() {
+    var c = bacCloud;
+    if (!c || !navigator.onLine) return;
+    bacOfflineDays().forEach(function (date) {
+      c.db.collection('visits').doc(date + '_' + c.uid)
+        .set({ date: date, uid: c.uid, device: bacDeviceType(), offline: true,
+               updatedAt: c.ns.firestore.FieldValue.serverTimestamp() }, { merge: true })
+        .then(function () { bacStoreOfflineDays(bacOfflineDays().filter(function (x) { return x !== date; })); })
+        .catch(function (e) { console.warn('[Obtiko] offline visit', e); });
+    });
+  }
+  bacMarkOffline();
+  window.addEventListener('offline', bacMarkOffline);
+  window.addEventListener('online', bacSendOffline);
+  document.addEventListener('visibilitychange', bacMarkOffline);
+
   function bacRecordVisit(db, uid, firebaseNS) {
     try {
       if (!db || !uid) return;
       bacCloud = { db: db, uid: uid, ns: firebaseNS };
       bacSaveInstall();
+      bacSendOffline();
       var key = bacVisitPageKey();
       var mark = 'obtiko_visit_' + key;
       try { if (sessionStorage.getItem(mark)) return; sessionStorage.setItem(mark, '1'); } catch (e) {}
@@ -2610,9 +2645,37 @@ window.addEventListener('bac-reader-change', function () {
   }
 
   /* ---------------------------------------------------------
+     8ك. زر العودة إلى صفحة الشعبة (I_ / S_ / P_ / L_)
+     --------------------------------------------------------- */
+  var BAC_LAST_BRANCH_KEY = 'obtiko_last_branch';
+  function initBranchBackLink() {
+    var current = bacCurrentBranchPage();
+    if (current) {
+      try { sessionStorage.setItem(BAC_LAST_BRANCH_KEY, current.url); } catch (e) {}
+      return;
+    }
+    if (!/\/[ILPS]_[^\/]*$/.test(location.pathname)) return;
+    var url = null;
+    try { url = sessionStorage.getItem(BAC_LAST_BRANCH_KEY); } catch (e) {}
+    if (!url) { var saved = bacLoadSavedBranch(); url = saved && saved.url; }
+
+    var link = qs('a.back');
+    if (!link) {
+      var footer = qs('footer');
+      if (!footer) return;
+      link = document.createElement('a');
+      link.className = 'back';
+      footer.parentNode.insertBefore(link, footer);
+    }
+    link.href = url ? bacResolveBranchUrl(url) : bacHomeHrefFromCurrentPage();
+    link.textContent = url ? 'العودة إلى المواد' : 'العودة للرئيسية';
+  }
+
+  /* ---------------------------------------------------------
      9. التهيئة العامة
      --------------------------------------------------------- */
   function init() {
+    safeRun(initBranchBackLink, 'زر العودة إلى الشعبة');
     safeRun(initLessonAutoReader, 'فتح القارئ مباشرة في صفحات الدروس');
     safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
     safeRun(initThemeToggle, 'الوضع الداكن/الفاتح');

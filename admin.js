@@ -478,9 +478,9 @@ function countByDay(list, getMs, days){
 }
 
 /* ── منحنى SVG ناعم ── */
-function lineChart(items, id, dims){
+function lineChart(items, id, dims, second){
   const W = dims ? dims.W : 600, H = dims ? dims.H : 210, L = 34, R = 12, T = 14, B = 28;
-  const max = Math.max(1, ...items.map(i => i.value));
+  const max = Math.max(1, ...items.map(i => i.value), ...(second ? second.online.concat(second.offline) : []).map(i => i.value));
   const top = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
   const n = items.length, step = (W - L - R) / Math.max(1, n - 1);
   const yOf = v => T + (H - T - B) * (1 - v / top);
@@ -509,16 +509,25 @@ function lineChart(items, id, dims){
     if(i % every === 0 || i === n - 1) xl += '<text x="' + p.x + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" style="fill:var(--footer-text)">' + esc(p.it.tick) + '</text>';
   });
   const dots = pts.map(p =>
-    '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (n <= 14 ? 3.2 : 2.4) + '" style="fill:var(--accent)"><title>' + esc(p.it.label) + ': ' + p.it.value + '</title></circle>' +
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (n <= 14 ? 3.2 : 2.4) + '" style="fill:' + (second ? '#16b364' : 'var(--accent)') + '"><title>' + esc(p.it.label) + ': ' + p.it.value + '</title></circle>' +
     '<circle cx="' + p.x + '" cy="' + p.y + '" r="9" fill="transparent"><title>' + esc(p.it.label) + ': ' + p.it.value + '</title></circle>'
   ).join('');
 
+  const main = second ? '#16b364' : 'var(--accent)';
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;direction:ltr;display:block" role="img">' +
     '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0%" style="stop-color:var(--accent);stop-opacity:.35"/><stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>' +
+    '<stop offset="0%" style="stop-color:' + main + ';stop-opacity:.35"/><stop offset="100%" style="stop-color:' + main + ';stop-opacity:0"/></linearGradient></defs>' +
     grid + '<path d="' + area + '" fill="url(#' + id + ')"/>' +
-    '<path d="' + d + '" fill="none" style="stroke:var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
-    dots + xl + '</svg>';
+    '<path d="' + d + '" fill="none" style="stroke:' + main + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    dots + (second ? extraLine(second.online, L, step, yOf, '#38bdf8', 'بالإنترنت', '6 4') +
+              extraLine(second.offline, L, step, yOf, '#ff8a1f', 'بدون إنترنت', 'none') : '') + xl + '</svg>';
+}
+
+/* خط إضافي: أزرق (بالإنترنت) أو برتقالي (بدون إنترنت) */
+function extraLine(items, L, step, yOf, color, name, dash){
+  const p = items.map((it, i) => ({ x: L + i * step, y: yOf(it.value), it }));
+  return '<polyline points="' + p.map(a => a.x + ',' + a.y).join(' ') + '" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-dasharray="' + dash + '" stroke-linejoin="round"/>' +
+    p.map(a => '<circle cx="' + a.x + '" cy="' + a.y + '" r="2.8" fill="' + color + '"><title>' + esc(a.it.label) + ' — ' + name + ': ' + a.it.value + '</title></circle>').join('');
 }
 
 function anCard(title, body, note){
@@ -535,16 +544,22 @@ function computeVisits(){
   const last30 = new Set(days.slice(-30).map(d => d.key));
   const last7 = new Set(days.slice(-7).map(d => d.key));
   const today = days[days.length - 1].key;
-  const u1 = new Set(), u7 = new Set(), u30 = new Set();
+  const u1 = new Set(), u7 = new Set(), u30 = new Set(), allOn = new Set(), allOff = new Set();
+  days.forEach(d => { d.off = 0; d.on = 0; });
   visitsDocs.forEach(v => {
+    /* الإجمالي منذ البداية: كل شخص يُحسب مرة واحدة */
+    if(v.pages) allOn.add(v.uid);
+    if(v.offline) allOff.add(v.uid);
     const d = keyIndex.get(v.date);
     if(!d) return;
     d.value++; /* وثيقة واحدة = زائر واحد في هذا اليوم */
+    if(v.pages) d.on++;
+    if(v.offline) d.off++;
     if(last30.has(v.date)) u30.add(v.uid);
     if(last7.has(v.date)) u7.add(v.uid);
     if(v.date === today) u1.add(v.uid);
   });
-  return { days, today: u1.size, week: u7.size, month: u30.size };
+  return { days, today: u1.size, week: u7.size, month: u30.size, allOnline: allOn.size, allOffline: allOff.size };
 }
 
 function topPages(period){
@@ -603,9 +618,8 @@ function deviceChart(rows){
 }
 
 function loadVisits(){
-  const start = lastDays(50)[0].key;
   visitsState = 'loading';
-  db.collection('visits').where('date', '>=', start).get()
+  db.collection('visits').get()
     .then(snap => { visitsDocs = snap.docs.map(d => d.data()); visitsState = 'ok'; renderStats(); })
     .catch(err => { console.error('visits', err); visitsState = 'error'; renderStats(); });
 }
@@ -618,11 +632,13 @@ function renderStats(){
   const totalReports = postsData.reduce((sum, p) => sum + (p.reportCount || 0), 0);
 
   const v = computeVisits();
-  const users30 = countByDay(usersDocs, u => tms(u.createdAt), lastDays(30));
-  const posts30 = countByDay(postsData.filter(p => !p.deleted), p => tms(p.createdAt), lastDays(30));
+  const users30 = countByDay(usersDocs, u => tms(u.createdAt), lastDays(50));
+  const posts30 = countByDay(postsData.filter(p => !p.deleted), p => tms(p.createdAt), lastDays(50));
 
   const visitorsCards = visitsState === 'ok'
-    ? statCard(v.today, 'زوار اليوم') + statCard(v.week, 'زوار الأسبوع') + statCard(v.month, 'زوار الشهر')
+    ? statCard(v.today, 'زوار اليوم') + statCard(v.week, 'زوار الأسبوع') + statCard(v.month, 'زوار الشهر') +
+      statCard('<span style="color:#ff8a1f">' + v.allOffline + '</span>', 'مستخدمون بدون إنترنت (الإجمالي)') +
+      statCard('<span style="color:#38bdf8">' + v.allOnline + '</span>', 'مستخدمون بالإنترنت (الإجمالي)')
     : '';
   const generalCards =
     statCard(usersCount, 'عدد المستخدمين') +
@@ -642,7 +658,9 @@ function renderStats(){
     const devBtns = [[1, 'اليوم'], [7, 'الأسبوع'], [30, 'الشهر']].map(p =>
       '<button type="button" class="an-period' + (devPeriod === p[0] ? ' active' : '') + '" data-dev-period="' + p[0] + '">' + p[1] + '</button>').join('');
     visitsTop =
-      anCard('📈 الزوار يوميًا (آخر 50 يومًا)', lineChart(v.days, 'gVisits', { W: 1100, H: 220 }),
+      anCard('📈 الزوار يوميًا (آخر 50 يومًا)', lineChart(v.days, 'gVisits', { W: 1100, H: 220 }, { online: v.days.map(d => Object.assign({}, d, { value: d.on })),
+          offline: v.days.map(d => Object.assign({}, d, { value: d.off })) }) +
+        '<div class="an-note"><span style="color:#16b364">●</span> مجموع المستخدمين &nbsp; <span style="color:#38bdf8">●</span> بالإنترنت &nbsp; <span style="color:#ff8a1f">●</span> استعملوا بدون إنترنت</div>',
         'كل زائر يُحسب مرة واحدة في اليوم. التسجيل يبدأ من تاريخ رفع التحديث فقط.');
     visitsBlock =
       anCard('🔥 أكثر الصفحات زيارة <span class="an-periods">' + periodBtns + '</span>', hBars(topPages(rankPeriod)),
@@ -657,8 +675,8 @@ function renderStats(){
     (visitsTop ? '<div style="margin-top:16px">' + visitsTop + '</div>' : '') +
     '<div class="an-grid">' + visitsBlock + '</div>' +
     '<div class="an-grid">' +
-      anCard('👥 حسابات جديدة يوميًا (' + sumValues(users30) + ' خلال 30 يومًا)', lineChart(users30, 'gUsers')) +
-      anCard('💬 نشاط المنتدى يوميًا (' + sumValues(posts30) + ' خلال 30 يومًا)', lineChart(posts30, 'gPosts'), 'منشورات وردود (آخر 500 عنصر محمَّل).') +
+      anCard('👥 حسابات جديدة يوميًا (' + sumValues(users30) + ' خلال 50 يومًا)', lineChart(users30, 'gUsers')) +
+      anCard('💬 نشاط المنتدى يوميًا (' + sumValues(posts30) + ' خلال 50 يومًا)', lineChart(posts30, 'gPosts'), 'منشورات وردود (آخر 500 عنصر محمَّل).') +
     '</div>';
 }
 const renderAnalytics = renderStats;

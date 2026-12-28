@@ -93,6 +93,8 @@ window.BacOffline = {
         return c.match(u, { ignoreVary: true }).then(function (hit) {
           return hit || fetch(u).then(function (r) {
             if (r.status !== 200) throw new Error('http');
+            /* ملف مفقود قد يرجع صفحة HTML برمز 200: لا نحفظها كأنها الملف */
+            if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error('missing');
             return c.put(u, r);
           });
         });
