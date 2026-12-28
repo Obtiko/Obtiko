@@ -96,14 +96,6 @@ function open(msg) {
   box.onclick = function (e) { if (e.target === box) close(); };
 }
 
-var panel = document.querySelector('.nav-menu-panel');
-if (panel) {
-  var item = document.createElement('button');
-  item.type = 'button'; item.className = 'nav-menu-item'; item.textContent = '🔔 تذكيرات الدراسة';
-  item.onclick = function () { open(); };
-  panel.appendChild(item);
-}
-
 if (isOn()) subscribe().catch(function () {});
 else if (Notification.permission !== 'denied' && navigator.onLine && Date.now() - (load().later || 0) > 3 * 864e5) {
   setTimeout(function () {

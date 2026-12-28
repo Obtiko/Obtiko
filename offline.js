@@ -147,19 +147,17 @@ function badge() {
   var b = document.createElement('span');
   b.id = 'obtOffBadge';
   b.setAttribute('role', 'status');
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M12 20h.01"/></svg>أوفلاين';
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M12 20h.01"/></svg>لست متصلاً بالإنترنت';
   bar.appendChild(b);
 }
 
 var style = document.createElement('style');
 style.textContent =
   '.obt-gone{display:none!important}' +
-  '#obtOffBadge{display:none;position:absolute;left:94px;top:0;bottom:0;margin:auto 0;height:32px;align-items:center;gap:6px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:bold;white-space:nowrap;color:#ffb02e;border:1.5px solid currentColor;background:rgba(255,176,46,.12)}' +
-  '#obtOffBadge svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}' +
-  'html[data-theme="light"] #obtOffBadge{color:#c62828;background:rgba(198,40,40,.08)}' +
+  '#obtOffBadge{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:bold;white-space:nowrap;color:#ffb02e;border:1.5px solid currentColor;background:var(--card-bg)}' +
+  '#obtOffBadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}' +
+  'html[data-theme="light"] #obtOffBadge{color:#c62828}' +
   'body.obt-offline #obtOffBadge{display:inline-flex}' +
-  'html body.obt-offline .top-bar{padding-left:196px}' +
-  '@media(max-width:560px){#obtOffBadge{left:62px;height:28px;padding:0 7px;gap:4px;font-size:11px}#obtOffBadge svg{width:14px;height:14px}html body.obt-offline .top-bar{padding-left:146px}}' +
   'body.obt-offline :is(#bacNotifBtn,#bacSlBtn,#pwaInstallBtn,#bacTlFab,.bac-nature-btn,.bac-ih,.topic-download-btn,.download-all-section){display:none!important}' +
   'body.obt-offline .guidance-section:has(.resource-grid,.teacher-grid){display:none}' +
   '#obtEmpty{max-width:520px;margin:20px auto;padding:0 20px;text-align:center;line-height:1.9;color:var(--text-secondary)}';

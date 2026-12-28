@@ -128,6 +128,16 @@ var CSS =
 '#bacToastHost{z-index:10700!important}' +
 '.bac-phq{z-index:10700!important}' +
 
+/* سهم يشير إلى زر التنزيل */
+'.bac-rd-hintdl{position:absolute;z-index:6;animation:bacRdPoint 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 12px var(--accent-glow))}' +
+'.bac-rd-hintdl::before{content:"";position:absolute;top:-9px;left:var(--x);margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom-color:var(--accent)}' +
+'.bac-rd-hintdl button{position:relative;display:block;overflow:hidden;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;font:800 13.5px Arial,sans-serif;white-space:nowrap;color:#04140a;background:var(--accent)}' +
+'html[data-theme="light"] .bac-rd-hintdl button{color:#2b1500}' +
+'.bac-rd-hintdl button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);animation:bacRdShine 2.8s ease-in-out .8s infinite}' +
+'@keyframes bacRdPoint{50%{transform:translateY(5px)}}' +
+'@keyframes bacRdShine{55%,100%{left:120%}}' +
+'@media (prefers-reduced-motion:reduce){.bac-rd-hintdl,.bac-rd-hintdl button::after{animation:none}}' +
+
 /* الشاشات الكبيرة: إظهار نصوص الأزرار */
 '@media (min-width:1180px){.bac-rd-lb{display:inline}}' +
 
@@ -272,6 +282,7 @@ function build() {
   root.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-a]') : null;
     var a = b && b.getAttribute('data-a');
+    if (a === 'off') hideHint();
     if (a !== 'pmenu' && (!el.Menu.contains(e.target) || /^(print|dl|pclose)$/.test(a))) el.Menu.hidden = true;
     if (b && S) act(a);
   });
@@ -441,6 +452,38 @@ function act(a) {
 }
 
 /* ---------------------------------------------------------
+   سهم «التنزيل» (مرة واحدة في كل زيارة)
+   --------------------------------------------------------- */
+var hintBox = null, hintWait = 0, hintEnd = 0;
+function hideHint() {
+  clearTimeout(hintWait); clearTimeout(hintEnd);
+  if (hintBox) { hintBox.remove(); hintBox = null; }
+  window.removeEventListener('resize', placeHint);
+}
+function placeHint() {
+  if (!hintBox) return;
+  var b = el.Dl.getBoundingClientRect(), r = root.getBoundingClientRect();
+  var mid = b.left + b.width / 2 - r.left, w = hintBox.offsetWidth;
+  var left = clamp(mid - w / 2, 8, Math.max(8, r.width - w - 8));
+  hintBox.style.left = left + 'px';
+  hintBox.style.top = (b.bottom - r.top + 14) + 'px';
+  hintBox.style.setProperty('--x', (mid - left) + 'px');
+}
+function showHint() {
+  var KEY = 'obtiko_rd_dl_hint';
+  if (!S || !window.BacOffline || !navigator.onLine || el.Dl.classList.contains('on')) return;
+  try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (e) {}
+  hintBox = document.createElement('div');
+  hintBox.className = 'bac-rd-hintdl';
+  hintBox.innerHTML = '<button type="button">للدراسة أثناء فقدان الإنترنت</button>';
+  hintBox.firstChild.addEventListener('click', function () { hideHint(); el.Dl.click(); });
+  root.appendChild(hintBox);
+  placeHint();
+  window.addEventListener('resize', placeHint);
+  hintEnd = setTimeout(hideHint, 10000);
+}
+
+/* ---------------------------------------------------------
    فتح / إغلاق
    --------------------------------------------------------- */
 function open(o) {
@@ -478,10 +521,12 @@ function open(o) {
   clearInterval(extTimer);
   extTimer = setInterval(syncExt, 700);
   if (S.type === 'images') initImages(); else initPdf();
+  hintWait = setTimeout(showHint, 1500);
   return true;
 }
 
 function cleanup() {
+  hideHint();
   clearPrint();
   if (!S) return;
   S.token = 0;

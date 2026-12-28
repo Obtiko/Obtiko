@@ -7,11 +7,11 @@ var PDFS = 'obtiko-pdfs';      /* ما حفظه المستخدم بنفسه: ل�
 var PAGES = ['/', '/offline', '/chat', '/library', '/guidance', '/calculator', '/play', '/privacy', '/add-files',
   '/study-later', '/submit-summary', '/Branches/1_math', '/Branches/1_science', '/Branches/1_technical', '/Branches/1_economy'];
 var SHELL = ('style.css background.css script.js calculator.js library.js library-books.js add-files.js submit-summary.js ' +
-  'favicon.png favicon.ico apple-touch-icon.png icon-192.png icon-512.png manifest.json assets/logo.png assets/logo2.png assets/bismillah.png')
+  'favicon.png favicon.ico apple-touch-icon.png icon-192.png icon-512.png badge-v2.png manifest.json assets/logo.png assets/logo2.png assets/bismillah.png')
   .split(' ').map(function (f) { return '/' + f; });
 /* ملفات يحمّلها script.js برقم الإصدار */
 var LAZY = ('emoji-icons background icons reader firebase-shared notifications study-later nature-sounds sci-calc ' +
-  'physics-banners translate feedback-poll pwa reminders').split(' ').map(function (f) { return '/' + f + '.js?v=' + V; });
+  'physics-banners translate feedback-poll pwa reminders offline').split(' ').map(function (f) { return '/' + f + '.js?v=' + V; });
 var FB = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 var CDN = [FB + 'app-compat.js', FB + 'auth-compat.js', FB + 'firestore-compat.js', FB + 'storage-compat.js',
@@ -258,8 +258,8 @@ function nextReminder() {
 }
 function showReminder() {
   return nextReminder().then(function (text) {
-    return self.registration.showNotification('Obtiko 📚', {
-      body: text, icon: '/icon-192.png', tag: 'obtiko-remind', renotify: true,
+    return self.registration.showNotification('Obtiko', {
+      body: text, badge: '/badge-v2.png', tag: 'obtiko-remind', renotify: true,
       dir: 'rtl', lang: 'ar', vibrate: [120, 60, 120], data: { url: './' },
       actions: [{ action: 'go', title: 'يلا نقرا 📚' }, { action: 'later', title: 'مشي ذرك' }]
     });
