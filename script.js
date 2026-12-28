@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '34';
+  var BAC_VER = '36';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -2535,21 +2535,23 @@ window.addEventListener('bac-reader-change', function () {
 
     var st = document.createElement('style');
     st.textContent =
-      '.bac-ih{position:absolute;z-index:5;opacity:0;transform:translateX(-24px);filter:drop-shadow(0 4px 12px var(--accent-glow));transition:opacity .4s ease,transform .6s cubic-bezier(.22,1,.36,1)}' +
-      '.bac-ih.show{opacity:1;transform:none}' +
-      '.bac-ih button{display:flex;align-items:center;justify-content:center;width:max-content;min-height:40px;margin:0;padding:4px 24px 4px 16px;border:0;border-radius:12px 0 0 12px;cursor:pointer;overflow:hidden;' +
-        'font-family:inherit;font-size:14px;font-weight:800;line-height:1.35;text-align:center;color:#04140a;background:linear-gradient(90deg,var(--accent),#8dffbd);' +
+      '.bac-ih{position:absolute;z-index:5;opacity:0;transform:translateX(18px) scale(.4);transform-origin:right center;filter:drop-shadow(0 4px 14px rgba(56,189,248,.55));transition:opacity .35s ease,transform .35s cubic-bezier(.4,0,1,1)}' +
+      '.bac-ih.show{opacity:1;transform:none;transition:opacity .35s ease,transform .6s cubic-bezier(.34,1.56,.64,1)}' +
+      '.bac-ih button{display:flex;align-items:center;justify-content:center;width:max-content;min-height:48px;margin:0;padding:6px 28px 6px 20px;border:0;border-radius:12px 0 0 12px;cursor:pointer;overflow:hidden;' +
+        'font-family:inherit;font-size:15.5px;font-weight:800;line-height:1.35;text-align:center;color:#03182a;background:linear-gradient(90deg,var(--blue,#38bdf8),#9fdcff);' +
         '-webkit-clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}' +
+      'html[data-theme="light"] .bac-ih{filter:drop-shadow(0 4px 12px var(--accent-glow))}' +
+      'html[data-theme="light"] .top-bar .bac-install-btn.bac-ih-ring{--blue:var(--accent)}' +
       'html[data-theme="light"] .bac-ih button{color:#2b1500;background:linear-gradient(90deg,var(--accent),#ffd08a)}' +
-      '.bac-ih button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);animation:bacIhShine 2.8s ease-in-out .8s infinite}' +
+      '.bac-ih button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);animation:bacIhShine 3s ease-in-out 1s 2}' +
       '.bac-ih.show button{animation:bacIhPoint 1.4s ease-in-out .7s infinite}' +
       'html .top-bar .bac-install-btn.bac-ih-ring{animation:bacIhRing 1.4s ease-out infinite}' +
       'html .top-bar .theme-switch.bac-ih-away{opacity:0;pointer-events:none}' +
-      '@keyframes bacIhPoint{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}' +
+      '@keyframes bacIhPoint{0%,100%{transform:translateX(0)}50%{transform:translateX(6px) scale(1.04)}}' +
       '@keyframes bacIhShine{0%{left:-45%}55%,100%{left:120%}}' +
-      '@keyframes bacIhRing{0%{box-shadow:0 0 0 0 var(--accent)}100%{box-shadow:0 0 0 10px transparent}}' +
-      '@media (max-width:560px){.bac-ih button{min-height:34px;padding:2px 17px 2px 7px;font-size:11px}}' +
-      '@media (prefers-reduced-motion:reduce){.bac-ih,.bac-ih button,.bac-ih button::after,html .top-bar .bac-install-btn.bac-ih-ring{animation:none!important;transition:none;transform:none}}';
+      '@keyframes bacIhRing{0%{box-shadow:0 0 0 0 var(--blue,#38bdf8)}100%{box-shadow:0 0 0 10px transparent}}' +
+      '@media (max-width:560px){.bac-ih button{min-height:42px;padding:3px 19px 3px 9px;font-size:13px}}' +
+      '@media (prefers-reduced-motion:reduce){.bac-ih,.bac-ih.show,.bac-ih button,.bac-ih button::after,html .top-bar .bac-install-btn.bac-ih-ring{animation:none!important;transition:none;transform:none}}';
 
     var box = document.createElement('div');
     box.className = 'bac-ih';

@@ -129,14 +129,17 @@ var CSS =
 '.bac-phq{z-index:10700!important}' +
 
 /* سهم يشير إلى زر التنزيل */
-'.bac-rd-hintdl{position:absolute;z-index:6;animation:bacRdPoint 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 12px var(--accent-glow))}' +
-'.bac-rd-hintdl::before{content:"";position:absolute;top:-9px;left:var(--x);margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom-color:var(--accent)}' +
-'.bac-rd-hintdl button{position:relative;display:block;overflow:hidden;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;font:800 13.5px Arial,sans-serif;white-space:nowrap;color:#04140a;background:var(--accent)}' +
-'html[data-theme="light"] .bac-rd-hintdl button{color:#2b1500}' +
-'.bac-rd-hintdl button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);animation:bacRdShine 2.8s ease-in-out .8s infinite}' +
-'@keyframes bacRdPoint{50%{transform:translateY(5px)}}' +
+'.bac-rd-hintdl{position:absolute;z-index:6;opacity:0;scale:.4;transform-origin:var(--x) -9px;transition:opacity .35s ease,scale .35s cubic-bezier(.4,0,1,1);animation:bacRdPoint 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 14px rgba(56,189,248,.55))}' +
+'.bac-rd-hintdl.show{opacity:1;scale:1;transition:opacity .35s ease,scale .55s cubic-bezier(.34,1.56,.64,1)}' +
+'html[data-theme="light"] .bac-rd-hintdl{filter:drop-shadow(0 4px 12px var(--accent-glow))}' +
+'.bac-rd-hintdl::before{content:"";position:absolute;top:-9px;left:var(--x);margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom-color:var(--blue,#38bdf8)}' +
+'html[data-theme="light"] .bac-rd-hintdl::before{border-bottom-color:var(--accent)}' +
+'.bac-rd-hintdl button{position:relative;display:block;overflow:hidden;border:0;border-radius:14px;padding:14px 22px;cursor:pointer;font:800 15.5px Arial,sans-serif;white-space:nowrap;color:#03182a;background:var(--blue,#38bdf8)}' +
+'html[data-theme="light"] .bac-rd-hintdl button{color:#2b1500;background:var(--accent)}' +
+'.bac-rd-hintdl button::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);animation:bacRdShine 3s ease-in-out 1s 2}' +
+'@keyframes bacRdPoint{50%{transform:translateY(6px)}}' +
 '@keyframes bacRdShine{55%,100%{left:120%}}' +
-'@media (prefers-reduced-motion:reduce){.bac-rd-hintdl,.bac-rd-hintdl button::after{animation:none}}' +
+'@media (prefers-reduced-motion:reduce){.bac-rd-hintdl,.bac-rd-hintdl.show,.bac-rd-hintdl button::after{animation:none;transition:none}}' +
 
 /* الشاشات الكبيرة: إظهار نصوص الأزرار */
 '@media (min-width:1180px){.bac-rd-lb{display:inline}}' +
@@ -457,8 +460,13 @@ function act(a) {
 var hintBox = null, hintWait = 0, hintEnd = 0;
 function hideHint() {
   clearTimeout(hintWait); clearTimeout(hintEnd);
-  if (hintBox) { hintBox.remove(); hintBox = null; }
   window.removeEventListener('resize', placeHint);
+  var box = hintBox;
+  if (!box) return;
+  hintBox = null;
+  box.classList.remove('show');
+  box.style.pointerEvents = 'none';
+  setTimeout(function () { box.remove(); }, 400);
 }
 function placeHint() {
   if (!hintBox) return;
@@ -479,6 +487,8 @@ function showHint() {
   hintBox.firstChild.addEventListener('click', function () { hideHint(); el.Dl.click(); });
   root.appendChild(hintBox);
   placeHint();
+  void hintBox.offsetWidth;
+  hintBox.classList.add('show');
   window.addEventListener('resize', placeHint);
   hintEnd = setTimeout(hideHint, 10000);
 }
