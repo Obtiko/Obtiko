@@ -415,6 +415,8 @@ async function deleteSummary(id){
    - منحنيات بسيطة (SVG) بلا أي مكتبة خارجية.
    - الزوار والصفحات الأكثر زيارة تُقرأ من مجموعة "visits" التي يكتبها
      script.js (وثيقة واحدة لكل زائر في اليوم: visits/{تاريخ}_{uid}). */
+/* عداد «مستخدمون بالإنترنت» يبدأ من هذا التاريخ. لتصفيره مرة أخرى غيّر التاريخ فقط */
+const ONLINE_SINCE = '2026-12-29';
 let usersDocs = [];
 let visitsDocs = [];
 let visitsState = 'loading'; /* loading | ok | error */
@@ -548,7 +550,7 @@ function computeVisits(){
   days.forEach(d => { d.off = 0; d.on = 0; });
   visitsDocs.forEach(v => {
     /* الإجمالي منذ البداية: كل شخص يُحسب مرة واحدة */
-    if(v.pages) allOn.add(v.uid);
+    if(v.pages && v.date >= ONLINE_SINCE) allOn.add(v.uid);
     if(v.offline) allOff.add(v.uid);
     const d = keyIndex.get(v.date);
     if(!d) return;
@@ -624,7 +626,37 @@ function loadVisits(){
     .catch(err => { console.error('visits', err); visitsState = 'error'; renderStats(); });
 }
 
+/* ═══════════ الموقع مقابل التطبيق (PWA) ═══════════ */
+function renderPlatforms(){
+  const root = $('#platformsBody');
+  if(!root) return;
+  if(visitsState !== 'ok'){
+    root.innerHTML = '<div class="admin-empty-note">' +
+      (visitsState === 'error' ? 'تعذّر قراءة بيانات الزيارات. أعد تحميل الصفحة.' : 'جارٍ التحميل…') + '</div>';
+    return;
+  }
+  /* كل مستخدم يُحسب مرة واحدة في الفترة. الزيارات القديمة بلا web/app لا تدخل في العد */
+  const count = (test, keys) => new Set(visitsDocs.filter(v => (!keys || keys.has(v.date)) && test(v)).map(v => v.uid)).size;
+  const periods = [['اليوم', 1], ['آخر 7 أيام', 7], ['آخر 30 يومًا', 30], ['الإجمالي', 0]];
+  const section = (title, test) => '<h2 class="admin-section-title">' + title + '</h2><div class="admin-stats-grid">' +
+    periods.map(p => statCard(count(test, p[1] ? new Set(lastDays(p[1]).map(d => d.key)) : null), p[0])).join('') + '</div>';
+  const daily = test => lastDays(30).map(d => Object.assign(d, { value: count(test, new Set([d.key])) }));
+  const isWeb = v => v.web === true, isApp = v => v.app === true;
+  const appUids = new Set(visitsDocs.filter(isApp).map(v => v.uid));
+  const both = count(v => isWeb(v) && appUids.has(v.uid));
+
+  root.innerHTML =
+    section('🌐 مستخدمو الموقع (من المتصفح)', isWeb) +
+    section('📱 مستخدمو التطبيق (PWA)', isApp) +
+    '<div class="an-grid">' +
+      anCard('🌐 الموقع يوميًا (30 يومًا)', lineChart(daily(isWeb), 'gWeb')) +
+      anCard('📱 التطبيق يوميًا (30 يومًا)', lineChart(daily(isApp), 'gApp')) +
+    '</div>' +
+    '<div class="an-note">استعملوا الموقع والتطبيق معًا: ' + both + '. يبدأ القياس من تاريخ رفع هذا التحديث.</div>';
+}
+
 function renderStats(){
+  renderPlatforms();
   const root = $('#analyticsBody');
   if(!root) return;
 
@@ -638,7 +670,7 @@ function renderStats(){
   const visitorsCards = visitsState === 'ok'
     ? statCard(v.today, 'زوار اليوم') + statCard(v.week, 'زوار الأسبوع') + statCard(v.month, 'زوار الشهر') +
       statCard('<span style="color:#ff8a1f">' + v.allOffline + '</span>', 'مستخدمون بدون إنترنت (الإجمالي)') +
-      statCard('<span style="color:#38bdf8">' + v.allOnline + '</span>', 'مستخدمون بالإنترنت (الإجمالي)')
+      statCard('<span style="color:#38bdf8">' + v.allOnline + '</span>', 'مستخدمون بالإنترنت (منذ ' + ONLINE_SINCE + ')')
     : '';
   const generalCards =
     statCard(usersCount, 'عدد المستخدمين') +

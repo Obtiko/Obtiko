@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '38';
+  var BAC_VER = '39';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -1109,14 +1109,17 @@
       bacSaveInstall();
       bacSendOffline();
       var key = bacVisitPageKey();
-      var mark = 'obtiko_visit_' + key;
+      var mode = bacIsStandalone() ? 'app' : 'web';
+      var mark = 'obtiko_visit_' + mode + '_' + key;
       try { if (sessionStorage.getItem(mark)) return; sessionStorage.setItem(mark, '1'); } catch (e) {}
       var now = new Date();
       var date = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
       var FV = firebaseNS.firestore.FieldValue;
       var pages = {}; pages[key] = FV.increment(1);
+      var data = { date: date, uid: uid, device: bacDeviceType(), updatedAt: FV.serverTimestamp(), pages: pages };
+      data[mode] = true; /* web أو app: لقياس مستخدمي الموقع والتطبيق */
       db.collection('visits').doc(date + '_' + uid)
-        .set({ date: date, uid: uid, device: bacDeviceType(), updatedAt: FV.serverTimestamp(), pages: pages }, { merge: true })
+        .set(data, { merge: true })
         .catch(function () {});
     } catch (e) {}
   }
