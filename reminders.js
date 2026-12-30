@@ -96,6 +96,8 @@ function open(msg) {
   box.onclick = function (e) { if (e.target === box) close(); };
 }
 
+window.ObtReminders = { open: function () { open(); } };
+
 if (isOn()) subscribe().catch(function () {});
 else if (Notification.permission !== 'denied' && navigator.onLine && Date.now() - (load().later || 0) > 3 * 864e5) {
   setTimeout(function () {

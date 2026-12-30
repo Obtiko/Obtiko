@@ -124,6 +124,7 @@ if (open) window.bacOpenReader = function (o) {
 'use strict';
 if (window.__bacUpdate || /\/admin/.test(location.pathname)) return;
 window.__bacUpdate = true;
+return; /* التحديث الإجباري معطّل: احذف هذا السطر لإعادة تفعيله */
 
 var current = Number(new URL(document.currentScript.src).searchParams.get('v'));
 var installed = navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(function (m) {

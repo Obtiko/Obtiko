@@ -131,7 +131,7 @@
   var SITE_ROOT = 'https://obtiko-dz.pages.dev/';
 
   var CURRENT_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
-  var BAC_VER = '39';
+  var BAC_VER = '42';
   function siblingUrl(name) {
     if (CURRENT_SCRIPT_SRC) {
       return CURRENT_SCRIPT_SRC.replace(/script\.js(\?.*)?$/, '') + name + '?v=' + BAC_VER;
@@ -230,6 +230,7 @@
   applyStoredTheme();
   safeRun(ensureFavicon, 'أيقونة الموقع (favicon)');
   safeRun(injectDesignCss, 'طبقات التصميم');
+  safeRun(function () { loadScriptTag(siblingUrl('settings.js')).catch(function () {}); }, 'الإعدادات');
   /* وعود التحميل الأساسية: لا تُكشف الصفحة إلا بعد اكتمالها (انظر bacRevealWhenReady) */
   var bacPending = [];
   safeRun(function () { bacPending.push(loadScriptTag(siblingUrl('emoji-icons.js')).catch(function () {})); }, 'أيقونات بدل الإيموجي');
@@ -985,8 +986,8 @@
     { label: 'المكتسبات القبلية', icon: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3', path: 'play.html' },
     { label: 'إضافة ملفات',       icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12', path: 'add-files.html' },
     { label: 'حساب المعدل',       icon: 'M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01', path: 'calculator.html' },
-    { label: 'الدعم',             icon: 'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1v-7h3zM3 19a2 2 0 0 0 2 2h1v-7H3z', href: 'https://www.facebook.com/profile.php?id=61593220613025', external: true },
-    { label: 'السياسة والخصوصية', icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', path: 'privacy.html' }
+    { label: 'السياسة والخصوصية', icon: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', path: 'privacy.html' },
+    { label: 'الإعدادات', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.5h-3.4l-.5-2.5-1.7-.7-2.2 1.5-2.4-2.4L5 16.200l-.7-1.7L2 14v-3.400l2.300-.5.7-1.700-1.500-2.200 2.400-2.400 2.200 1.500 1.700-.7z', path: 'settings.html' }
   ];
 
   function bacNavPathPrefix() {
@@ -1001,11 +1002,14 @@
     panel.innerHTML = '';
 
     BAC_NAV_ITEMS.forEach(function (item) {
-      var link = document.createElement('a');
+      var link = document.createElement(item.action ? 'button' : 'a');
       link.className = 'nav-menu-item';
       link.setAttribute('role', 'menuitem');
 
-      if (item.external) {
+      if (item.action) {
+        link.type = 'button';
+        link.addEventListener('click', function () { if (window.ObtSettings) window.ObtSettings.open(); });
+      } else if (item.external) {
         link.href = item.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -2134,6 +2138,7 @@ window.addEventListener('bac-reader-change', function () {
     '.im-units,.ii-units,.ip-units,.is-units,.pe-units,#slList';
 
   function bacReducedMotion() {
+    if (document.documentElement.classList.contains('obt-calm')) return true;
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
